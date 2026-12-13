@@ -44,11 +44,11 @@ export default function SetupPage() {
         </h1>
         <span className="pill">{connected} / {groups.length} connected</span>
       </div>
-      <p>Key names only. Values are never shown.</p>
+      <p className="lede">Key names only. Values are never shown.</p>
       <section className="setup-grid">
         {groups.map((group) => (
           <article key={group.title} className="setup-card">
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+            <div className="card-h">
               <h2>{group.title}</h2>
               <span className={group.on ? "pill ok" : "pill human"}>{group.on ? "Connected" : "Not connected"}</span>
             </div>
@@ -56,7 +56,7 @@ export default function SetupPage() {
             {group.rows.map((row) => (
               <div key={row.name}>
                 <div className="keyname">{row.name}</div>
-                <p className="mono" style={{ marginTop: 0 }}>{row.set ? "Set" : "Not set"} · {row.note}</p>
+                <p className="keynote"><span className={row.set ? "dot on" : "dot"} aria-hidden="true" />{row.set ? "Set" : "Not set"} · {row.note}</p>
               </div>
             ))}
             {group.title === "Vercel Sandbox" && !group.on ? (

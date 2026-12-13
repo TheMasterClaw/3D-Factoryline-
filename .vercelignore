@@ -1,0 +1,8 @@
+.next
+node_modules
+fit-runs
+.superstack
+.claude
+.gitnexus
+.env.local
+*.log

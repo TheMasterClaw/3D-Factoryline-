@@ -67,3 +67,23 @@ if (byId[g0].status !== "passed") throw new Error(`sandbox pass should ship, got
 if (byId[g1].status !== "needs-human") throw new Error(`sandbox fail should need a human, got ${byId[g1].status}`);
 if (!isDrained(real, sample)) throw new Error("sample should drain once sandbox results are in");
 console.log("queue ok", first, end, "sample", [...sample], "real fit ok");
+
+// Real runs: a body job never passes a Tripo stage before Tripo finishes it, a Tripo error
+// goes to Needs human, and a real job at Fit waits for its sandbox instead of replaying.
+{
+  const ids = ["cast-1", "cast-2", "gear-3"];
+  const only = new Set(ids);
+  const realOpts = (real: NonNullable<Parameters<typeof tickQueue>[1]["real"]>, fit = {}) => ({ ...opts, only, real, fit });
+  let run = resetJobs(jobs);
+  const pending = { "cast-1": { done: [] }, "cast-2": { done: [], error: "Tripo generate failed: test." }, "gear-3": { done: [] } };
+  for (let step = 0; step < 30; step += 1) run = tickQueue(run, realOpts(pending));
+  const byId = (id: string) => run.find((job) => job.id === id)!;
+  if (byId("cast-1").stageIndex !== 0 || byId("cast-1").status !== "running") throw new Error("body job must wait at Generate until Tripo finishes");
+  if (byId("cast-2").status !== "needs-human") throw new Error("Tripo error must need a human");
+  if (byId("gear-3").status !== "running" || byId("gear-3").hold !== "Waiting for a Vercel Sandbox slot.") throw new Error(`real job must wait at Fit, got ${byId("gear-3").hold}`);
+  const done = { ...pending, "cast-1": { done: ["generate", "texture", "rig"] as const } } as Parameters<typeof realOpts>[0];
+  for (let step = 0; step < 30; step += 1) run = tickQueue(run, realOpts(done, { "cast-1": { state: "pass" }, "gear-3": { state: "fail", detail: "x" } }));
+  if (byId("cast-1").status !== "passed") throw new Error("body job with a finished rig and a passing fit must ship");
+  if (byId("gear-3").status !== "needs-human") throw new Error("failed real fit must need a human");
+  console.log("real-run gating ok");
+}

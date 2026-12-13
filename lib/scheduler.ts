@@ -24,6 +24,13 @@ export type FitOutcome =
   | { state: "fail"; detail: string }
   | { state: "error"; detail: string };
 
+/**
+ * Progress of real work for one job: which Tripo stages have finished, or why the job stopped.
+ * A job with an entry here is a real run: it never advances past a Tripo stage before that
+ * stage finishes, and it never replays demo timing at Fit check.
+ */
+export type RealProgress = { done: Stage[]; error?: string };
+
 export type TickOptions = {
   concurrency: number;
   tripoMax: number;
@@ -31,6 +38,7 @@ export type TickOptions = {
   featuredPass: boolean;
   only?: ReadonlySet<string>;
   fit?: Readonly<Record<string, FitOutcome>>;
+  real?: Readonly<Record<string, RealProgress>>;
 };
 
 export const TRIPO_STAGES: ReadonlySet<Stage> = new Set(["generate", "texture", "rig"]);
@@ -94,25 +102,39 @@ export function tickQueue(
       job.hold = "No remaining stage.";
       continue;
     }
+    const real = opts.real?.[job.id];
+    if (real?.error) {
+      job.status = "needs-human";
+      job.hold = `${real.error} Not shipped.`;
+      continue;
+    }
+    if (real && TRIPO_STAGES.has(stage) && !real.done.includes(stage)) {
+      job.hold = `Tripo ${stage} is running.`;
+      continue;
+    }
     if (stage === "fit") {
       if (!job.fitSeen) {
         job.fitSeen = true;
         continue;
       }
-      const real = opts.fit?.[job.id];
-      if (real) {
-        if (real.state === "running") {
+      const outcome = opts.fit?.[job.id];
+      if (outcome) {
+        if (outcome.state === "running") {
           job.hold = "Blender is running in a Vercel Sandbox.";
-        } else if (real.state === "pass") {
+        } else if (outcome.state === "pass") {
           job.stageIndex += 1;
           job.hold = null;
-        } else if (real.state === "fail") {
+        } else if (outcome.state === "fail") {
           job.status = "needs-human";
-          job.hold = `Sandbox fit check failed after 2 auto-fix tries. ${real.detail} Not shipped.`;
+          job.hold = `Sandbox fit check failed after 2 auto-fix tries. ${outcome.detail} Not shipped.`;
         } else {
           job.status = "needs-human";
-          job.hold = `Sandbox run did not finish: ${real.detail} Not shipped.`;
+          job.hold = `Sandbox run did not finish: ${outcome.detail} Not shipped.`;
         }
+        continue;
+      }
+      if (real) {
+        job.hold = "Waiting for a Vercel Sandbox slot.";
         continue;
       }
       if (job.id === opts.featuredId) {
