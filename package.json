@@ -5,7 +5,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "check": "tsc --noEmit && node --no-warnings --experimental-strip-types scripts/check-queue.ts"
+    "check": "tsc --noEmit && node --no-warnings --experimental-strip-types scripts/check-queue.ts",
+    "bench": "node --no-warnings --experimental-strip-types scripts/bench-fit.ts"
   },
   "dependencies": {
     "@factory/droid-sdk": "^0.12.0",

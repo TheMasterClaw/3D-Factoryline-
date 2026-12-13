@@ -1,0 +1,51 @@
+{
+  "note": "Fit-check test set. Every case runs on local Blender: no Tripo, Sandbox, or Factory credits. Add a case whenever a new rig or gear shape breaks the fit check.",
+  "cases": [
+    {
+      "id": "wren-recorded",
+      "label": "Wren Ashby (recorded bow)",
+      "character": "public/models/wren-under-test.glb",
+      "rig": "UE (CHAR_ARM)",
+      "gear": "bow",
+      "why": "The shipped demo case. The bow starts through the torso in the hand."
+    },
+    {
+      "id": "ranger-bow",
+      "label": "Ranger + fresh bow",
+      "character": "assets/sources/ranger.glb",
+      "rig": "UE (CHAR_ARM)",
+      "gear": "bow",
+      "equip": true,
+      "why": "The full Equip → Fit Check path on a UE-named rig."
+    },
+    {
+      "id": "ranger-sword",
+      "label": "Ranger + sword",
+      "character": "assets/sources/ranger.glb",
+      "rig": "UE (CHAR_ARM)",
+      "gear": "sword",
+      "weapon": "assets/sources/sword.glb",
+      "equip": true,
+      "why": "Imported weapon mesh instead of the generated bow."
+    },
+    {
+      "id": "knight-bow",
+      "label": "Knight + bow",
+      "character": "assets/sources/knight.glb",
+      "rig": "Quaternius (HumanArmature)",
+      "gear": "bow",
+      "equip": true,
+      "why": "Different bone names (Torso, UpperArm.L), stockier proportions, armour."
+    },
+    {
+      "id": "knight-sword",
+      "label": "Knight + sword",
+      "character": "assets/sources/knight.glb",
+      "rig": "Quaternius (HumanArmature)",
+      "gear": "sword",
+      "weapon": "assets/sources/sword.glb",
+      "equip": true,
+      "why": "Second rig with an imported weapon."
+    }
+  ]
+}
