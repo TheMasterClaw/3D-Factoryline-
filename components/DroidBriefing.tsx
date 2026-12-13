@@ -6,9 +6,10 @@ import type { FitOutcome, QueueJob } from "@/lib/scheduler";
 type Result = { sandboxId: string | null; report: unknown; reason: string };
 type Attempt = { try: number; pass: boolean; issues: string[]; gear?: { bone: string | null } };
 type Scope = "needs-human" | "selected" | "all" | "none";
-type SavedDroid = { sessionId: string; title: string; startedAt: number; jobs: number };
+/** computerId is missing on Droids saved before it was recorded; those read the stored session instead of the computer. */
+type SavedDroid = { sessionId: string; computerId?: string; title: string; startedAt: number; jobs: number };
 type DroidMessage = { id: string; role: string; text: string };
-type DroidState = { status: string; messages: DroidMessage[]; error?: string };
+type DroidState = { status: string; model?: string | null; messages: DroidMessage[]; error?: string };
 
 const DROIDS_KEY = "factoryline.droids.v1";
 const MAX_CONTEXT_JOBS = 60;
@@ -125,23 +126,36 @@ export function DroidBriefing({
     return parts.filter(Boolean).join("\n\n");
   }, [instructions, withContext, picked, fit, results]);
 
-  async function refresh(sessionId: string) {
+  function droidUrl(droid: SavedDroid): string {
+    const base = `/api/live/droid/${encodeURIComponent(droid.sessionId)}`;
+    return droid.computerId ? `${base}?computerId=${encodeURIComponent(droid.computerId)}` : base;
+  }
+
+  async function refresh(droid: SavedDroid) {
+    const { sessionId } = droid;
     try {
-      const response = await fetch(`/api/live/droid/${sessionId}`, { cache: "no-store" });
+      const response = await fetch(droidUrl(droid), { cache: "no-store" });
       const body = (await response.json()) as DroidState & { error?: string };
-      setState((map) => ({ ...map, [sessionId]: response.ok ? { status: body.status, messages: body.messages } : { status: "unknown", messages: map[sessionId]?.messages ?? [], error: body.error } }));
+      setState((map) => ({
+        ...map,
+        [sessionId]: response.ok
+          ? { status: body.status, model: body.model, messages: body.messages }
+          : { status: "unknown", model: map[sessionId]?.model, messages: map[sessionId]?.messages ?? [], error: body.error },
+      }));
     } catch (error) {
       setState((map) => ({ ...map, [sessionId]: { status: "unknown", messages: map[sessionId]?.messages ?? [], error: error instanceof Error ? error.message : "Read failed." } }));
     }
   }
 
   // Keep the open Droid's conversation fresh while it works.
+  const openDroid = droids.find((droid) => droid.sessionId === openId);
   useEffect(() => {
-    if (!openId) return;
-    void refresh(openId);
-    const id = window.setInterval(() => void refresh(openId), 8000);
+    if (!openDroid) return;
+    void refresh(openDroid);
+    const id = window.setInterval(() => void refresh(openDroid), 8000);
     return () => window.clearInterval(id);
-  }, [openId]);
+    // Re-run only when a different Droid is opened, not on every list change.
+  }, [openDroid?.sessionId, openDroid?.computerId]);
 
   async function send() {
     if (!instructions.trim()) {
@@ -157,9 +171,9 @@ export function DroidBriefing({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, brief }),
       });
-      const body = (await response.json().catch(() => ({}))) as { started?: boolean; sessionId?: string; reason?: string; error?: string };
+      const body = (await response.json().catch(() => ({}))) as { started?: boolean; sessionId?: string; computerId?: string; reason?: string; error?: string };
       if (body.started && body.sessionId) {
-        const entry = { sessionId: body.sessionId, title, startedAt: Date.now(), jobs: picked.length };
+        const entry: SavedDroid = { sessionId: body.sessionId, computerId: body.computerId, title, startedAt: Date.now(), jobs: picked.length };
         const next = [entry, ...droids].slice(0, 20);
         setDroids(next);
         window.localStorage.setItem(DROIDS_KEY, JSON.stringify(next));
@@ -176,20 +190,20 @@ export function DroidBriefing({
     }
   }
 
-  async function sendFollowUp(sessionId: string) {
+  async function sendFollowUp(droid: SavedDroid) {
     const text = followUp.trim();
     if (!text) return;
     setBusy(true);
     try {
-      const response = await fetch(`/api/live/droid/${sessionId}`, {
+      const response = await fetch(`/api/live/droid/${encodeURIComponent(droid.sessionId)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, computerId: droid.computerId }),
       });
       const body = (await response.json().catch(() => ({}))) as { error?: string };
       if (response.ok) {
         setFollowUp("");
-        void refresh(sessionId);
+        void refresh(droid);
       } else {
         setNotice(`Message not sent: ${body.error ?? response.status}`);
       }
@@ -215,7 +229,7 @@ export function DroidBriefing({
     <section className="sample">
       <div className="sample-h">
         <h2>Brief the droids</h2>
-        <span className="mono">Factory workstream · model auto{enabled ? "" : " · FACTORY_API_KEY or FACTORY_ENVIRONMENT_ID is not set"}</span>
+        <span className="mono">Factory workstream · model from your Workstream Defaults{enabled ? "" : " · FACTORY_API_KEY or FACTORY_ENVIRONMENT_ID is not set"}</span>
       </div>
       <div style={{ display: "grid", gap: 10 }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
@@ -277,6 +291,7 @@ export function DroidBriefing({
                       </span>
                     </span>
                     <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      {live?.model ? <span className="mono">{live.model}</span> : null}
                       {live ? <span className={`pill ${live.status === "running" || live.status === "pending" ? "run" : ""}`}>{live.status}</span> : null}
                       <button className="ghost" type="button" onClick={() => setOpenId(open ? null : droid.sessionId)}>
                         {open ? "Hide" : "Open"}
@@ -298,7 +313,7 @@ export function DroidBriefing({
                         style={{ display: "flex", gap: 8 }}
                         onSubmit={(event) => {
                           event.preventDefault();
-                          void sendFollowUp(droid.sessionId);
+                          void sendFollowUp(droid);
                         }}
                       >
                         <input

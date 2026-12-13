@@ -16,7 +16,7 @@ LOAR API gaps for their developers: [docs/LOAR_HANDOFF.md](docs/LOAR_HANDOFF.md)
 Sponsor pieces in the repo:
 
 - **Vercel**: Next.js app, `vercel.json` cron, `@vercel/board` task create route, `@vercel/sandbox` fit-check route.
-- **Factory**: `@factory/droid-sdk` `createWorkstream` (`POST /api/v0/sessions/workstreams`). The model id used when a workstream is started is `auto` (Factory Router). The board’s **Droid** panel (`components/DroidBriefing.tsx`) starts a workstream with the owner’s own brief, optionally followed by context on the picked jobs (Needs human, the selected job, all, or none). It lists started Droids, shows each one’s latest messages, and sends follow-ups. Run all does not call Factory.
+- **Factory**: `@factory/droid-sdk` `createWorkstream` (`POST /api/v0/sessions/workstreams`). The API takes no model; workstreams use the key owner's Workstream Defaults, and the panel shows the model each one reports. The returned `computerId` is saved with each Droid and passed on reads and follow-ups, because only a read from the computer reports `running` live. The board’s **Droid** panel (`components/DroidBriefing.tsx`) starts a workstream with the owner’s own brief, optionally followed by context on the picked jobs (Needs human, the selected job, all, or none). It lists started Droids, shows each one’s latest messages, and sends follow-ups. Run all does not call Factory.
 - **Tripo3D**: `lib/tripo.ts` and `POST /api/live/step`.
 
 The on-screen queue is **real**. The browser holds the queue and enforces `MAX_CONCURRENCY` and the Tripo lane. A dispatcher starts the real work when the queue moves a job onto a stage: the Tripo chain (`/api/live/step`) when a body job reaches Generate, and a Vercel Sandbox equip + fit check (`/api/sandbox/fit`) when any job reaches Equip.
@@ -50,7 +50,7 @@ Next.js 15 App Router. UI state for the queue lives in the browser. LOAR reads a
 | `scripts/run-fit-sandbox.ts` | Same path from the terminal: `node --env-file=.env.local --experimental-strip-types scripts/run-fit-sandbox.ts [entityId]`. Writes `fit-runs/*.json` (gitignored). |
 | `app/api/live/step/route.ts` | One Tripo phase: `generate`, `texture`, `rig`, or `poll`. Identity required. 24 calls/minute cap. |
 | `app/api/live/workstream/route.ts` | `POST { title?, brief }` starts one Factory workstream with that brief (max 12,000 characters; empty brief answers 400). Owner only. |
-| `app/api/live/droid/[sessionId]/route.ts` | `GET` a workstream’s status and latest text messages; `POST { text }` sends it a follow-up. Owner only. |
+| `app/api/live/droid/[sessionId]/route.ts` | `GET ?computerId=` a workstream’s status, model, and latest text messages; `POST { text, computerId? }` sends it a follow-up. Without `computerId` it reads the stored session, which may not show `running`. Owner only. |
 | `app/api/board/route.ts` | Creates up to `MAX_CONCURRENCY` Vercel Board tasks on channel `greenwood`. Identity required. Called by **Send to Vercel Board** in the toolbar. |
 | `app/api/loar/writeback/route.ts` | `POST /v1/universes/:id/submissions` only when write-back is on. |
 | `app/api/loar/model/route.ts` | Proxies a LOAR GLB from `firebasestorage.googleapis.com` (max 20MB). |

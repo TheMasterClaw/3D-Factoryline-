@@ -1,44 +1,27 @@
-<!-- gitnexus:start -->
-# GitNexus — Code Intelligence
+# 3D Factoryline
 
-This project is indexed by GitNexus as **3D-Factoryline-** (738 symbols, 1533 relationships, 61 execution flows).
+Next.js 15 (App Router) app that takes LOAR's Greenwood characters through Tripo (generate, texture, rig), equips a bow, and runs a headless Blender fit check in Vercel Sandbox. Only a passing fit check ships. `README.md` explains the product; `HANDOFF.md` maps every file, route, and environment variable.
 
-> Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
+## Commands
 
-## Always Do
+- `npm install`, then `npm run dev` for the board at http://localhost:3000.
+- `npm run check`: TypeScript (`tsc --noEmit`) plus the queue scheduler checks in `scripts/check-queue.ts`. Run it before every commit.
+- `npm run build`: production build. Run it when you change routes, server code, or dependencies.
+- `node --experimental-strip-types scripts/run-fit-sandbox.ts`: one live fit check in Vercel Sandbox. Needs Sandbox credentials and spends Sandbox time.
 
-- **MUST run impact before editing.** Use `impact({target: "symbolName", direction: "upstream"})` or `node .gitnexus/run.cjs impact "symbolName" --direction upstream --repo .`; report callers, processes, and risk. Never substitute grep for graph analysis.
-- **MUST analyze graph changes before committing.** Use `detect_changes({scope: "all"})` (MCP) or `node .gitnexus/run.cjs detect-changes --scope all --repo .` (CLI fallback). `partial: true` or `truncated: true` is not a clean check — a zero means unseen, not unaffected; re-run it. For regression review: `detect_changes({scope: "compare", base_ref: "main"})` or `node .gitnexus/run.cjs detect-changes --scope compare --base-ref "main" --repo .`.
-- MUST warn on HIGH/CRITICAL `risk` pre-edit; never use `riskSharedAxes` to waive a HIGH/CRITICAL `risk` warning. Compare File/symbol: MCP File omits axes; Graph-RAG expands File.
-- **MUST treat `risk: UNKNOWN` as unresolved, not as low.** An empty caller set is not evidence the symbol is unused — it can also mean the callers are not resolvable by the index (plain-object property access, dynamic dispatch, cross-language calls). `impact` pairs `UNKNOWN` with a `riskNote` saying so. Confirm with a text search before treating the symbol as safe to change or delete; do not proceed on the strength of a zero.
-- **MUST use `query({search_query: "concept"})` for concepts/flows, `context({name: "symbolName"})` for a named symbol, or `impact` for blast radius, on read-only callers, dependencies, imports, or execution flow.** Graph first; text search only for empty/`UNKNOWN`/literals.
-- For security review, `explain({target: "fileOrSymbol"})` lists taint findings (source→sink flows; needs `analyze --pdg`).
+## Layout
 
-## Never Do
+- `app/api/*`: server routes. Every route that spends credits (Sandbox, Tripo, Factory, Board, LOAR write-back) must call `requireOwner` from `lib/owner.ts` first.
+- `components/FactoryBoard.tsx`: queue UI and dispatcher. `components/DroidBriefing.tsx`: Factory workstream panel.
+- `lib/factory.ts`: Factory Droid SDK calls (start a workstream, read it, send follow-ups).
+- `lib/scheduler.ts`, `lib/limits.ts`, `lib/shared-limits.ts`: concurrency caps and Tripo throttling.
+- `scripts/blender/equip.py`, `scripts/blender/fit_check.py`: Blender scripts that run inside the sandbox.
+- `public/fitcheck/`: recorded fit-check reports and contact sheets.
 
-- NEVER edit a function, class, or method before MCP/CLI impact analysis.
-- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis, and never read `UNKNOWN` as an all-clear — it means the walk could not answer, which is the one verdict that requires confirming by other means.
-- NEVER rename symbols with find-and-replace — use `rename` which understands the call graph.
-- NEVER commit before MCP/CLI graph change analysis.
+## Rules
 
-## Resources
-
-| Resource | Use for |
-| --- | --- |
-| `gitnexus://repo/3D-Factoryline-/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/3D-Factoryline-/clusters` | All functional areas |
-| `gitnexus://repo/3D-Factoryline-/processes` | All execution flows |
-| `gitnexus://repo/3D-Factoryline-/process/{name}` | Step-by-step execution trace |
-
-## CLI
-
-| Task | Read this skill file |
-| --- | --- |
-| Understand architecture / "How does X work?" | `.claude/skills/gitnexus-exploring/SKILL.md` |
-| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus-impact-analysis/SKILL.md` |
-| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus-debugging/SKILL.md` |
-| Rename / extract / split / refactor | `.claude/skills/gitnexus-refactoring/SKILL.md` |
-| Tools, resources, schema reference | `.claude/skills/gitnexus-guide/SKILL.md` |
-| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
-
-<!-- gitnexus:end -->
+- Do not spend Tripo, Sandbox, or Factory credits unless the task asks for it. Prefer the recorded report in `public/fitcheck/wren/` to check fit-check changes.
+- Never commit secrets. Keys go in the host's environment; `.env.example` lists names only.
+- When you change a fit-check rule, report before/after overlap numbers from `fit_check.py`.
+- Open pull requests against `main` on https://github.com/TheMasterClaw/3D-Factoryline-. Never force-push `main`.
+- If a local `.gitnexus/` index exists, `node .gitnexus/run.cjs impact "<symbol>" --direction upstream --repo .` shows callers. It is not committed, so do not depend on it.
