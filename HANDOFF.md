@@ -208,3 +208,5 @@ Screenshots:
 - Origin remote for this workspace: the private Origin draft `eericnans/tmp-d904edd8dad89102`, branch `cursor/greenwood-factory-67c5`
 
 Push new commits to `EcosystemNetwork/3D-Factoryline-` `main`. The owner mirrors that to TheMasterClaw. Do not force-push either `main`.
+
+Droid briefs (the board's Droid panel and `/bench`) point at `lib/repo.ts`: `NEXT_PUBLIC_DROID_REPO_URL`, else TheMasterClaw. The two `main` branches have diverged, so set it to the mirror only if Droids cannot push to TheMasterClaw.
