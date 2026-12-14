@@ -5,7 +5,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "check": "tsc --noEmit && node --no-warnings --experimental-strip-types scripts/check-queue.ts"
+    "check": "tsc --noEmit && node --no-warnings --experimental-strip-types scripts/check-queue.ts",
+    "bench": "node --no-warnings --experimental-strip-types scripts/bench-fit.ts"
   },
   "dependencies": {
     "@factory/droid-sdk": "^0.12.0",
@@ -14,7 +15,8 @@
     "next": "^15.5.29",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "undici": "^8.14.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

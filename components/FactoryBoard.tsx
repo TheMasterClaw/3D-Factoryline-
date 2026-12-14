@@ -519,7 +519,7 @@ export function FactoryBoard({ backlog, limits }: { backlog: Backlog; limits: Li
       </p>
       <SamplePreview
         jobs={previewIds.map((id) => jobs.find((job) => job.id === id)).filter((job): job is QueueJob => !!job)}
-        started={!!sampleIds}
+        started={!!sampleIds || Object.keys(fit).length > 0}
         canRunReal={canRunReal}
         bodySource={bodySource}
         fit={fit}
