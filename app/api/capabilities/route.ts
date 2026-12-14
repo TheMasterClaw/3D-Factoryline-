@@ -1,6 +1,7 @@
 import { readLimits } from "@/lib/limits";
 import { sandboxAvailable } from "@/lib/sandbox-fit";
 import { boardAvailable } from "@/lib/board";
+import { writebackEnabled } from "@/lib/loar-model";
 
 export async function GET() {
   const limits = readLimits();
@@ -11,6 +12,6 @@ export async function GET() {
     factoryTarget: Boolean(process.env.FACTORY_ENVIRONMENT_ID || process.env.FACTORY_COMPUTER_ID),
     board: boardAvailable(),
     sandbox: await sandboxAvailable(),
-    loarWriteback: process.env.LOAR_WRITEBACK === "true" && Boolean(process.env.LOAR_API_KEY),
+    loarWriteback: writebackEnabled(),
   });
 }

@@ -1,14 +1,14 @@
 import { requireOwner } from "@/lib/owner";
 import { GREENWOOD_UNIVERSE } from "@/lib/backlog";
-import { ENTITY_ID } from "@/lib/loar-model";
+import { ENTITY_ID, writebackEnabled } from "@/lib/loar-model";
 
 export async function POST(request: Request) {
   const owner = await requireOwner(request);
   if (!owner.ok) return owner.response;
-  if (process.env.LOAR_WRITEBACK !== "true" || !process.env.LOAR_API_KEY) {
+  if (!writebackEnabled()) {
     return Response.json({
       submitted: false,
-      reason: "Write-back is off. It posts to LOAR POST /v1/universes/:id/submissions only when LOAR_WRITEBACK=true and LOAR_API_KEY are both set.",
+      reason: "Write-back is off. It posts to LOAR POST /v1/universes/:id/submissions whenever LOAR_API_KEY is set. Set LOAR_WRITEBACK=false to disable it.",
     });
   }
   const body = (await request.json().catch(() => null)) as { entityId?: string; title?: string; url?: string } | null;

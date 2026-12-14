@@ -61,7 +61,7 @@ Next.js 15 App Router. UI state for the queue lives in the browser. LOAR reads a
 | `app/api/live/workstream/route.ts` | `POST { title?, brief }` starts one Factory workstream with that brief (max 12,000 characters; empty brief answers 400). Owner only. |
 | `app/api/live/droid/[sessionId]/route.ts` | `GET ?computerId=` a workstream’s status, model, and latest text messages; `POST { text, computerId? }` sends it a follow-up. Without `computerId` it reads the stored session, which may not show `running`. Owner only. |
 | `app/api/board/route.ts` | Creates up to `MAX_CONCURRENCY` Vercel Board tasks on channel `greenwood`. Identity required. Called by **Send to Vercel Board** in the toolbar. |
-| `app/api/loar/writeback/route.ts` | `POST /v1/universes/:id/submissions` only when write-back is on. |
+| `app/api/loar/writeback/route.ts` | `POST /v1/universes/:id/submissions` whenever `LOAR_API_KEY` is set. `LOAR_WRITEBACK=false` opts out. |
 | `app/api/loar/model/route.ts` | Proxies a LOAR GLB from `firebasestorage.googleapis.com` (max 20MB). |
 | `app/api/cron/tick/route.ts` | Daily cron. Returns limits. Does not start jobs. |
 | `app/api/capabilities/route.ts` | Booleans for which integrations have credentials. |
@@ -152,9 +152,9 @@ Copy `.env.example` to `.env.local` for local secrets. Never commit values.
 | `FACTORY_ENVIRONMENT_ID` | Workstream target `kind: "environment"`. | Factory environments list. |
 | `FACTORY_COMPUTER_ID` | Workstream target `kind: "computer"` if you do not set an environment. | Factory computers list. |
 | `BOARD_TOKEN` | `@vercel/board` when OIDC is absent. | Vercel Board token. |
-| `LOAR_API_KEY` | Bearer key for write-back only. The backlog read is public. | LOAR API key with `universes.submit`. |
+| `LOAR_API_KEY` | Bearer key for write-back. The backlog read is public. Setting it turns write-back on. | LOAR API key with `universes.submit`. |
 | `LOAR_API_BASE_URL` | API origin. Unset code uses `https://api.loar.fun`. | Your LOAR server, if it is not the public one. |
-| `LOAR_WRITEBACK` | Must be the exact word `true` or write-back stays off. | You set this. |
+| `LOAR_WRITEBACK` | Opt-out: the word `false` turns write-back off when `LOAR_API_KEY` is set. Any other value, or unset, leaves it on. | You set this. |
 | `MAX_CONCURRENCY` | Job slots. Default 10. | This repo. |
 | `NEXT_PUBLIC_VERCEL_APP_CLIENT_ID`, `VERCEL_APP_CLIENT_SECRET` | Sign in with Vercel OAuth app that gates paid routes. | Team Settings → Apps; callback `https://<host>/api/auth/callback`, scopes `openid email profile`. |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | Optional. Makes the sandbox cap and Tripo limits hold across all function instances. | Upstash console, or Vercel Marketplace → Upstash (sets the `KV_` names). |
@@ -184,8 +184,8 @@ Verified:
 Not done:
 
 - **Tripo is untested against a live key.** `TRIPO_API_KEY` is empty in `.env.local`. The calls follow the v3 docs (`/generation/text-to-model`, `/models/texture`, `/animations/rig`, `/tasks/{id}` with `output.model_url`).
-- Board task create is untested (`BOARD_TOKEN` empty). `LOAR_API_KEY` is set locally; write-back stays off until `LOAR_WRITEBACK=true`.
-- LOAR write-back is off. It has not been called.
+- Board task create is untested (`BOARD_TOKEN` empty). `LOAR_API_KEY` is set locally, so write-back is on by default there; set `LOAR_WRITEBACK=false` to keep it off.
+- LOAR write-back has not been called. It is on whenever `LOAR_API_KEY` is set; `LOAR_WRITEBACK=false` opts out.
 - The app has **not been published**. There is no live URL.
 - `cursor[bot]` could push `EcosystemNetwork/3D-Factoryline-` and got **403** on `TheMasterClaw/3D-Factoryline-`.
 
@@ -195,7 +195,7 @@ Not done:
 - **Scaling.** The UI can queue all 107 jobs. Sampled characters with a rigged LOAR model get a real sandbox fit check; the other cards are timing. A real 100-model run needs Pro concurrency, the Tripo cap raised on purpose, and server-side job state.
 - **Queue state** is saved in the browser (`localStorage` key `factoryline.board.v1`) and resumes after a refresh. A sandbox still running at reload cannot report back to the new tab, so that card becomes **Needs human** with a note to run it again. **Reset board** clears it. It is per browser, not shared, and cron does not resume it.
 - **Auth.** Paid routes go through `requireOwner` (`lib/owner.ts`), which reads a Sign in with Vercel session (`lib/auth.ts`: OAuth + PKCE, HMAC-signed `gf_session` cookie, 12h). Without `NEXT_PUBLIC_VERCEL_APP_CLIENT_ID` + `SESSION_SECRET` a deploy refuses every paid route; local `next dev` without them uses a simulated viewer. On a deploy, `OWNER_VERCEL_SUBS` or `OWNER_EMAILS` must also be set, or every paid route answers 403; only local `next dev` admits any signed-in viewer without them. Do not add a password gate.
-- **Write-back** posts a public https GLB URL to LOAR’s review queue. It does not write canon by itself. Keep `LOAR_WRITEBACK` unset until that is intended.
+- **Write-back** posts a public https GLB URL to LOAR’s review queue. It does not write canon by itself. It is on whenever `LOAR_API_KEY` is set; set `LOAR_WRITEBACK` to the word `false` to keep it off.
 - **Gallery “Download GLB”** only appears when LOAR returned a Firebase Storage model URL. The six lore leads have none.
 - **Contact sheets** are small in frame. They are the real renders.
 

@@ -25,7 +25,7 @@ Greenwood’s outlaws already live in LOAR, and most of them still need a body o
 - **Vercel Cron** hits `/api/cron/tick` daily. The tick does not spend Tripo or Sandbox credits.
 - **Factory Droid SDK** (`@factory/droid-sdk/api`) starts one workstream with `POST /api/v0/sessions/workstreams` when `FACTORY_API_KEY` and either `FACTORY_ENVIRONMENT_ID` or `FACTORY_COMPUTER_ID` are set. The workstream API takes no model: the orchestrator and its agents use the API key owner's **Workstream Defaults** (Factory Settings), and the Droid panel shows the model each workstream reports. The board keeps the `computerId` each workstream returns so status reads come from the orchestrator's computer.
 - **Tripo3D** live calls go through a separate throttle: `TRIPO_MAX_CONCURRENT` (default 2) and `TRIPO_MIN_INTERVAL_MS` (default 1100). HTTP 429 uses `Retry-After` or exponential backoff. Model files download only from `*.tripo3d.com` / `*.tripo3d.ai` (add others with `TRIPO_MODEL_HOSTS`). These throttles and the sandbox cap hold across all of Vercel when Upstash Redis is configured (`UPSTASH_REDIS_REST_*` or `KV_REST_API_*`); otherwise they count per server instance. Docs: `https://openapi.tripo3d.ai/v3`.
-- **LOAR** backlog is `GET https://api.loar.fun/trpc/entities.list` for universe `0xe9195753dbf2933d6fd2f71227f900af914428dd`. That read is public. Write-back is **off**. With `LOAR_WRITEBACK=true` and `LOAR_API_KEY`, a passing model can be posted to `POST /v1/universes/:id/submissions`, which waits for the owner to review it.
+- **LOAR** backlog is `GET https://api.loar.fun/trpc/entities.list` for universe `0xe9195753dbf2933d6fd2f71227f900af914428dd`. That read is public. Write-back is **on by default**: whenever `LOAR_API_KEY` is set, a passing model is posted to `POST /v1/universes/:id/submissions`, which waits for the owner to review it. `LOAR_WRITEBACK=false` turns it off.
 
 ## Fit check
 
@@ -51,7 +51,7 @@ All 101 rigged Greenwood characters were audited headlessly on 2026-12-14: [docs
 1. Import this repo. Framework preset: Next.js.
 2. Create a Vercel App (Team Settings → Apps), add `https://<host>/api/auth/callback`, enable `openid email profile`, and set `NEXT_PUBLIC_VERCEL_APP_CLIENT_ID`, `VERCEL_APP_CLIENT_SECRET`, `SESSION_SECRET`. Set `MAX_CONCURRENCY` (10 on Hobby, up to 10000 on Pro). Sandbox auth is the project’s OIDC token. Do not put `VERCEL_TOKEN` in the browser.
 3. Optional: `TRIPO_API_KEY`, `FACTORY_API_KEY`, `FACTORY_ENVIRONMENT_ID` or `FACTORY_COMPUTER_ID`, `BOARD_TOKEN`, `LOAR_API_KEY`, `LOAR_API_BASE_URL`, `CRON_SECRET`.
-4. Leave `LOAR_WRITEBACK` unset. Set it to the word `true` only when you want passing GLBs submitted to LOAR’s review queue.
+4. `LOAR_API_KEY` turns write-back on: passing GLBs are submitted to LOAR's review queue. Set `LOAR_WRITEBACK` to the word `false` to keep write-back off.
 5. `npx vercel deploy`.
 
 ```bash

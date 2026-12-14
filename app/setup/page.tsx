@@ -26,15 +26,15 @@ export default function SetupPage() {
     { name: "BLENDER_DROID_MODEL", set: flag("BLENDER_DROID_MODEL"), note: "Optional model id for the Droid in each Blender job." },
   ];
   const loar: Row[] = [
-    { name: "LOAR_API_KEY", set: flag("LOAR_API_KEY"), note: "Only used for write-back. The public backlog read does not need it." },
+    { name: "LOAR_API_KEY", set: flag("LOAR_API_KEY"), note: "Write-back only, and it turns write-back on. The public backlog read does not need it." },
     { name: "LOAR_API_BASE_URL", set: flag("LOAR_API_BASE_URL"), note: "Unset uses https://api.loar.fun in code." },
-    { name: "LOAR_WRITEBACK", set: process.env.LOAR_WRITEBACK === "true", note: "Must be the word true. Off otherwise." },
+    { name: "LOAR_WRITEBACK", set: flag("LOAR_WRITEBACK"), note: "Opt-out. The word false keeps write-back off. Any other value, or unset, leaves it on with LOAR_API_KEY." },
   ];
   const groups = [
     { title: "Tripo3D", body: "Generates and textures 3D models", rows: tripo, on: tripo.every((row) => row.set) },
     { title: "Factory", body: "Droid workstreams take briefs from the board", rows: factory, on: flag("FACTORY_API_KEY") },
     { title: "Vercel Sandbox", body: "Runs headless Blender for Equip and Fit Check", rows: sandbox, on: sandboxSet },
-    { title: "LOAR API", body: "Public backlog works without a key. The key is write-back only.", rows: loar, on: flag("LOAR_API_KEY") },
+    { title: "LOAR API", body: "Public backlog works without a key. With a key, write-back is on. LOAR_WRITEBACK=false turns it off.", rows: loar, on: flag("LOAR_API_KEY") },
   ];
   const connected = groups.filter((group) => group.on).length;
   return (
