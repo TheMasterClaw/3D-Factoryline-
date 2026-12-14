@@ -48,6 +48,11 @@ Next.js 15 App Router. UI state for the queue lives in the browser. LOAR reads a
 | `lib/loar-model.ts` | Looks up a character’s GLB on LOAR (rigged first) and downloads it, max 20MB, LOAR file store only. |
 | `app/api/sandbox/fit/route.ts` | SSE log stream. `{}` runs Wren; `{ jobId }` downloads that LOAR character, equips a bow, and fit-checks it. Requires a Sign in with Vercel session (`requireOwner`). Up to `min(MAX_CONCURRENCY, 10)` runs per server instance. |
 | `scripts/run-fit-sandbox.ts` | Same path from the terminal: `node --env-file=.env.local --experimental-strip-types scripts/run-fit-sandbox.ts [entityId]`. Writes `fit-runs/*.json` (gitignored). |
+| `lib/blender-jobs.ts` | Blender jobs. `startJob` boots one persistent sandbox per job from the Blender snapshot (network: `factory.ai` only), uploads `inputs/`, `scripts/blender/`, `BLENDER_OPS.md`, and `job/prompt.md`, and starts `scripts/blender-job/run.sh` detached; it installs the Droid CLI and runs `droid exec --auto high -o stream-json`. The sandbox tags are the job record (`app`, `kind`, `title`, `state`, `cmd`). `getJob` runs `job/status.py` for progress and outputs; the first read after the Droid exits records `done`/`failed` and stops the VM. Outputs stay readable because the sandbox is persistent. |
+| `app/api/blender/jobs/route.ts` | `GET` lists jobs (and settles finished ones). `POST` multipart: `kind=task` with `title`, `brief`, `files[]`; or `kind=greenwood` with `character` (`wren` or a LOAR id), `gear`, `notes`. Owner only. Cap `min(MAX_CONCURRENCY, 10)` live jobs. |
+| `app/api/blender/jobs/[name]/route.ts`, `.../file/route.ts` | `GET` one job's progress, Droid log, outputs, and `out/result.json`; `POST { action: "stop" }`; `DELETE` removes the sandbox. `file?path=out/...` streams one output. Owner only. |
+| `components/BlenderJobs.tsx` | Board panel: start a Greenwood or free-text job, watch the Droid, see renders, download outputs. |
+| `scripts/run-blender-job.ts` | One Blender job from the terminal. Saves outputs to `fit-runs/blender-jobs/<name>/`. |
 | `app/api/live/step/route.ts` | One Tripo phase: `generate`, `texture`, `rig`, or `poll`. Identity required. 24 calls/minute cap. |
 | `app/api/live/workstream/route.ts` | `POST { title?, brief }` starts one Factory workstream with that brief (max 12,000 characters; empty brief answers 400). Owner only. |
 | `app/api/live/droid/[sessionId]/route.ts` | `GET ?computerId=` a workstream’s status, model, and latest text messages; `POST { text, computerId? }` sends it a follow-up. Without `computerId` it reads the stored session, which may not show `running`. Owner only. |
@@ -126,7 +131,10 @@ Copy `.env.example` to `.env.local` for local secrets. Never commit values.
 | `SANDBOX_PROJECT_ID` | Passed as `projectId`. | Project id in that project’s settings. |
 | `VERCEL_TOKEN`, `VERCEL_TEAM_ID` or `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Same trio if you set them on a Vercel project. This preview host refuses to store names that start with `VERCEL_`. | Vercel project / token settings. |
 | `VERCEL_OIDC_TOKEN` | Used when the token trio is absent. Vercel sets this on deployments. | Automatic on Vercel. Do not paste it into the repo. |
-| `GREENWOOD_SANDBOX_SNAPSHOT` | Optional snapshot id. When set, the fit route boots from it and skips `apt-get`. | Printed by the first successful sandbox run. None exists yet. |
+| `GREENWOOD_SANDBOX_SNAPSHOT` | Optional snapshot id. When set, the fit route boots from it and skips `apt-get`. Blender jobs need it (or `BLENDER_JOB_SNAPSHOT`). | Printed by the first successful sandbox run. |
+| `BLENDER_JOB_SNAPSHOT` | Optional snapshot for Blender jobs; unset uses `GREENWOOD_SANDBOX_SNAPSHOT`. | A snapshot with Blender (and optionally the Droid CLI) installed. |
+| `BLENDER_DROID_MODEL` | Optional model id passed to `droid exec -m` in each Blender job. | Factory model ids. |
+| `BLENDER_JOB_TIMEOUT_MIN` | Minutes a Blender job's sandbox may run, 10 to 300. Default 40 (Hobby stops sandboxes at 45). | This repo. |
 | `TRIPO_API_KEY` | Bearer token for `https://openapi.tripo3d.ai/v3`. | Tripo API keys. |
 | `TRIPO_MAX_CONCURRENT` | Parallel Tripo calls. Default 2. | This repo. |
 | `TRIPO_MIN_INTERVAL_MS` | Minimum gap between Tripo starts. Default 1100. | This repo. |

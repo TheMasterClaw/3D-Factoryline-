@@ -9,6 +9,7 @@ Next.js 15 (App Router) app that takes LOAR's Greenwood characters through Tripo
 - `npm run build`: production build. Run it when you change routes, server code, or dependencies.
 - `npm run bench`: the fit-check test set (`bench/corpus.json`) on local Blender. No credits. Results show at `/bench`. `BLENDER_OPS.md` explains how Droids use it.
 - `node --experimental-strip-types scripts/run-fit-sandbox.ts`: one live fit check in Vercel Sandbox. Needs Sandbox credentials and spends Sandbox time.
+- `node --env-file=.env.local --experimental-strip-types scripts/run-blender-job.ts greenwood wren bow` (or `task "<title>" "<brief>" [files]`): one live Blender job, a Droid driving Blender in its own sandbox. Spends Sandbox time and Factory credits.
 
 ## Layout
 
@@ -17,6 +18,7 @@ Next.js 15 (App Router) app that takes LOAR's Greenwood characters through Tripo
 - `lib/factory.ts`: Factory Droid SDK calls (start a workstream, read it, send follow-ups).
 - `lib/scheduler.ts`, `lib/limits.ts`, `lib/shared-limits.ts`: concurrency caps and Tripo throttling.
 - `scripts/blender/equip.py`, `scripts/blender/fit_check.py`: Blender scripts that run inside the sandbox.
+- `lib/blender-jobs.ts`, `app/api/blender/jobs/*`, `components/BlenderJobs.tsx`: Blender jobs. Each job is one persistent Vercel Sandbox (tagged `app=factoryline-blender`) running `droid exec` detached. `scripts/blender-job/run.sh` and `status.py` run inside it; the prompt contract (`out/`, `out/renders/`, `out/result.json`) is in `buildPrompt`.
 - `public/fitcheck/`: recorded fit-check reports and contact sheets.
 - `bench/corpus.json`, `scripts/bench-fit.ts`, `public/bench/`: fit-check test set, runner, and recorded runs (`baseline.json`, `history.json`).
 
