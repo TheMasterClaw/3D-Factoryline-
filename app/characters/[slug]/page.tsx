@@ -24,7 +24,26 @@ export default async function CharacterPage({ params }: { params: Promise<{ slug
   if (slug === "wren-ashby") return <WrenPage />;
   const backlog = await getBacklog();
   const job = backlog.jobs.find((item) => item.id === slug);
-  if (!job) notFound();
+  if (!job) {
+    const gear = backlog.gearAssets.find((item) => item.id === slug);
+    if (!gear) notFound();
+    return (
+      <main className="page">
+        <p className="back"><Link href="/gallery">← Gallery</Link></p>
+        <h1>{gear.name}</h1>
+        <p>Equipment</p>
+        {gear.description ? <p style={{ color: "rgba(244,241,232,0.7)" }}>{gear.description}</p> : null}
+        {gear.hasModel ? (
+          <>
+            <CharacterStage src={`/api/loar/model?entityId=${gear.id}`} label={`${gear.name} LOAR model.`} />
+            <p><a className="gold" style={{ display: "inline-block", marginTop: 12 }} href={`/api/loar/model?entityId=${gear.id}`}>Download GLB</a></p>
+          </>
+        ) : (
+          <p>LOAR has no GLB for this item yet.</p>
+        )}
+      </main>
+    );
+  }
   return (
     <main className="page">
       <p className="back"><Link href="/">← Board</Link></p>

@@ -14,12 +14,12 @@ export default async function GalleryPage() {
   return (
     <main className="page">
       <h1 className="headline">
-        {shipped} Greenwood {shipped === 1 ? "character" : "characters"} shipped by this factory. {withModels.length} already have a LOAR body.
+        {shipped} Greenwood {shipped === 1 ? "character" : "characters"} shipped by this factory. {withModels.length} already have a LOAR body. {backlog.gearAssets.length} pieces of equipment.
       </h1>
       <p style={{ color: "rgba(244,241,232,0.7)" }}>
         Fit check passed is only shown when the recorded Blender report passed. LOAR bodies below still need gear and have not been through that gate.
       </p>
-      <GalleryBoard jobs={backlog.jobs} wrenPassed={report.pass} />
+      <GalleryBoard jobs={backlog.jobs} gear={backlog.gearAssets} wrenPassed={report.pass} />
       <p><Link href="/characters/wren-ashby">Wren Ashby fit check</Link></p>
     </main>
   );

@@ -16,6 +16,8 @@ export type BacklogJob = {
 export type GearAsset = {
   id: string;
   name: string;
+  imageUrl: string | null;
+  description: string;
   hasModel: boolean;
   wiki: string | null;
 };

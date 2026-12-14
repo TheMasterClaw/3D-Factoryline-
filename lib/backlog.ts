@@ -58,6 +58,7 @@ async function readSnapshot(): Promise<Backlog> {
     ...parsed,
     source: "snapshot",
     jobs: parsed.jobs.map((job) => ({ ...job, modelUrl: job.modelUrl ?? null })),
+    gearAssets: (parsed.gearAssets ?? []).map((gear) => ({ ...gear, imageUrl: gear.imageUrl ?? null, description: gear.description ?? "" })),
   };
 }
 
@@ -92,6 +93,8 @@ async function fetchLive(): Promise<Backlog> {
     .map((entity) => ({
       id: entity.id as string,
       name: entity.name as string,
+      imageUrl: entity.imageUrl ?? null,
+      description: (entity.description ?? "").slice(0, 280),
       hasModel: Boolean(entity.metadata?.modelUrl || entity.metadata?.model3d?.glbUrl),
       wiki: `https://loar.fun/wiki/entity/${entity.id}`,
     }));
