@@ -16,8 +16,10 @@
 // Exits 1 if a case regressed against the baseline.
 //
 // A pass can still be suspect. Each case also gets trust flags: blank contact
-// sheets, a body outside 0.5–2.5 m, gear the auto-fix resized, or a report
-// that calls non-bow gear a bow. A suspect pass is not counted as clean.
+// sheets, a body outside 0.5–2.5 m, gear the auto-fix resized, a report that
+// calls non-bow gear a bow, or gear a reviewer cannot see in any view (hidden
+// behind the body, or drawn with clear materials). A suspect pass is not
+// counted as clean.
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -45,6 +47,12 @@ type Attempt = {
   renders: Record<string, string>;
 };
 
+type GearVisibility = {
+  gear: string;
+  views: Record<string, { unblocked: number; rendered: number }>;
+  clearMaterials: { object: string; material: string; alpha: number }[];
+};
+
 type CaseResult = {
   id: string;
   label: string;
@@ -60,6 +68,7 @@ type CaseResult = {
   fixes: string[];
   attempts: Attempt[];
   coverage: Record<string, number>;
+  gearVisibility: GearVisibility | null;
   flags: string[];
   status: "clean" | "suspect" | "fail" | "error";
   seconds: number;
@@ -90,6 +99,8 @@ type Comparison = {
   baselineRunId: string;
   regressions: string[];
   improvements: string[];
+  /** Changes a human should look at that do not fail the run, such as a suspect pass that now fails honestly. */
+  review?: string[];
 };
 
 const root = process.cwd();
@@ -139,6 +150,7 @@ function runCase(c: Case, runScratch: string): CaseResult {
     fixes: [],
     attempts: [],
     coverage: {},
+    gearVisibility: null,
     flags: [],
     status: "error",
     seconds: 0,
@@ -177,12 +189,15 @@ function runCase(c: Case, runScratch: string): CaseResult {
   for (const name of pngs) cpSync(path.join(fitOut, name), path.join(shots, name));
 
   const coverage = renderCoverage(pngs.map((name) => path.join(fitOut, name)));
-  const flags = trustFlags(c, report.attempts, coverage);
+  const shipped = path.join(fitOut, "equipped-pass.glb");
+  const gearVisibility = report.pass && existsSync(shipped) ? measureGear(shipped) : null;
+  const flags = trustFlags(c, report.attempts, coverage, gearVisibility);
   const status = !report.pass ? "fail" : flags.length ? "suspect" : "clean";
 
   return {
     ...base,
     coverage,
+    gearVisibility,
     flags,
     status,
     pass: report.pass,
@@ -200,14 +215,28 @@ function runCase(c: Case, runScratch: string): CaseResult {
 
 function renderCoverage(files: string[]): Record<string, number> {
   if (!files.length) return {};
-  const res = sh(blender, ["--background", "--python", "scripts/blender/render_coverage.py", "--", ...files]);
+  const res = sh(blender, ["--background", "--python", "bench/blender/render_coverage.py", "--", ...files]);
   const line = res.out.split("\n").find((l) => l.startsWith("COVERAGE "));
   if (!line) return {};
   const raw = JSON.parse(line.slice("COVERAGE ".length)) as Record<string, number>;
   return Object.fromEntries(Object.entries(raw).map(([file, share]) => [path.basename(file), share]));
 }
 
-function trustFlags(c: Case, attempts: Attempt[], coverage: Record<string, number>): string[] {
+function measureGear(glb: string): GearVisibility | null {
+  const res = sh(blender, ["--background", "--python", "bench/blender/gear_visibility.py", "--", glb]);
+  const line = res.out.split("\n").find((l) => l.startsWith("GEARVIS "));
+  if (!line) return null;
+  const parsed = JSON.parse(line.slice("GEARVIS ".length)) as GearVisibility | { error: string };
+  return "error" in parsed ? null : parsed;
+}
+
+function describeClear(materials: GearVisibility["clearMaterials"]): string {
+  const byObject = new Map<string, string[]>();
+  for (const m of materials) byObject.set(m.object, [...(byObject.get(m.object) ?? []), m.material]);
+  return [...byObject].map(([obj, names]) => `${obj} (${names.join(", ")})`).join("; ");
+}
+
+function trustFlags(c: Case, attempts: Attempt[], coverage: Record<string, number>, vis: GearVisibility | null): string[] {
   const flags: string[] = [];
   const first = attempts[0];
   const last = attempts.at(-1);
@@ -216,7 +245,23 @@ function trustFlags(c: Case, attempts: Attempt[], coverage: Record<string, numbe
   const finalTag = `try${last.try}-`;
   const blank = Object.entries(coverage).filter(([name, share]) => name.startsWith(finalTag) && share < 0.01);
   if (blank.length) {
-    flags.push(`Blank contact sheet: ${blank.map(([n, s]) => `${n} ${(s * 100).toFixed(1)}%`).join(", ")} visible. The character did not render, so a reviewer cannot see the fit.`);
+    const bodyClear = vis?.clearMaterials.filter((m) => m.object !== vis.gear) ?? [];
+    const cause = bodyClear.length ? ` Materials with alpha 0: ${describeClear(bodyClear)}.` : "";
+    flags.push(`Blank contact sheet: ${blank.map(([n, s]) => `${n} ${(s * 100).toFixed(1)}%`).join(", ")} visible. The character did not render, so a reviewer cannot see the fit.${cause}`);
+  }
+
+  if (vis) {
+    const views = Object.entries(vis.views);
+    const bestUnblocked = Math.max(0, ...views.map(([, v]) => v.unblocked));
+    // A thin bow draws about 0.3% of a frame, so 0.05% means the gear draws nothing.
+    const drawn = views.filter(([, v]) => v.unblocked >= 0.25 && v.rendered >= 0.0005);
+    if (bestUnblocked < 0.25) {
+      flags.push(`The ${c.gear} is behind the body in every view (at most ${Math.round(bestUnblocked * 100)}% unblocked), so a reviewer cannot see where it sits.`);
+    } else if (!drawn.length) {
+      const gearClear = vis.clearMaterials.filter((m) => m.object === vis.gear);
+      const cause = gearClear.length ? ` Its materials have alpha 0: ${describeClear(gearClear)}.` : "";
+      flags.push(`The ${c.gear} is in clear view but draws nothing in the contact sheets.${cause}`);
+    }
   }
 
   const height = last.gear.bodyHeightM;
@@ -239,6 +284,7 @@ function trustFlags(c: Case, attempts: Attempt[], coverage: Record<string, numbe
 function compare(run: Run, baseline: Run): Comparison {
   const regressions: string[] = [];
   const improvements: string[] = [];
+  const review: string[] = [];
   for (const now of run.cases) {
     const was = baseline.cases.find((c) => c.id === now.id);
     if (!was) {
@@ -247,8 +293,16 @@ function compare(run: Run, baseline: Run): Comparison {
     }
     if (was.status === "clean" && now.status === "suspect") regressions.push(`${now.id}: clean in baseline, suspect now`);
     if (was.status === "suspect" && now.status === "clean") improvements.push(`${now.id}: suspect in baseline, clean now`);
-    if (was.pass && !now.pass) regressions.push(`${now.id}: passed in baseline, fails now`);
+    if (was.status === "suspect" && now.status === "fail") {
+      // BLENDER_OPS.md: an honest fail beats a false pass. Not a regression, but a human checks the reason.
+      review.push(`${now.id}: suspect pass in baseline, fails now: ${now.finalIssues[0] ?? now.error?.split("\n")[0] ?? "no reason given"}`);
+    } else if (was.pass && !now.pass) regressions.push(`${now.id}: passed in baseline, fails now`);
     if (!was.pass && now.pass) improvements.push(`${now.id}: failed in baseline, passes now`);
+    if (was.status === "suspect" && now.status === "suspect") {
+      const added = now.flags.length - (was.flags?.length ?? 0);
+      if (added > 0) regressions.push(`${now.id}: ${now.flags.length} trust flags, baseline had ${was.flags.length}`);
+      if (added < 0) improvements.push(`${now.id}: ${now.flags.length} trust flags, baseline had ${was.flags.length}`);
+    }
     if (was.pass && now.pass && now.tries > was.tries) regressions.push(`${now.id}: needs ${now.tries} tries, baseline needed ${was.tries}`);
     if (was.pass && now.pass && now.tries < was.tries) improvements.push(`${now.id}: needs ${now.tries} tries, baseline needed ${was.tries}`);
     if (was.finalOverlap !== null && now.finalOverlap !== null) {
@@ -256,7 +310,10 @@ function compare(run: Run, baseline: Run): Comparison {
       if (now.finalOverlap < was.finalOverlap) improvements.push(`${now.id}: final overlap ${was.finalOverlap} → ${now.finalOverlap}`);
     }
   }
-  return { baselineRunId: baseline.runId, regressions, improvements };
+  for (const was of baseline.cases) {
+    if (!run.cases.some((c) => c.id === was.id) && !arg("--only")) review.push(`${was.id}: in baseline, missing from this run`);
+  }
+  return { baselineRunId: baseline.runId, regressions, improvements, review };
 }
 
 function main(): void {
@@ -328,7 +385,8 @@ function main(): void {
   if (run.vsBaseline) {
     for (const line of run.vsBaseline.improvements) console.log(`  + ${line}`);
     for (const line of run.vsBaseline.regressions) console.log(`  − ${line}`);
-    if (!run.vsBaseline.improvements.length && !run.vsBaseline.regressions.length) console.log(`  = same as baseline ${run.vsBaseline.baselineRunId}`);
+    for (const line of run.vsBaseline.review ?? []) console.log(`  ? ${line}`);
+    if (!run.vsBaseline.improvements.length && !run.vsBaseline.regressions.length && !run.vsBaseline.review?.length) console.log(`  = same as baseline ${run.vsBaseline.baselineRunId}`);
   }
   console.log(`Results: public/bench/runs/${runId}.json · page: /bench`);
   if (run.vsBaseline?.regressions.length && !process.argv.includes("--no-fail")) process.exit(1);

@@ -30,6 +30,11 @@ type CaseResult = {
   status: "clean" | "suspect" | "fail" | "error";
   attempts: Attempt[];
   coverage: Record<string, number>;
+  gearVisibility?: {
+    gear: string;
+    views: Record<string, { unblocked: number; rendered: number }>;
+    clearMaterials: { object: string; material: string; alpha: number }[];
+  } | null;
   seconds: number;
   error?: string;
 };
@@ -45,7 +50,7 @@ type Run = {
   scripts: { fitCheck: string; equip: string };
   totals: Totals;
   cases: CaseResult[];
-  vsBaseline?: { baselineRunId: string; regressions: string[]; improvements: string[] };
+  vsBaseline?: { baselineRunId: string; regressions: string[]; improvements: string[]; review?: string[] };
 };
 
 type HistoryEntry = Omit<Run, "cases">;
@@ -60,7 +65,6 @@ function readJson<T>(file: string): T | null {
 function when(iso: string): string {
   return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
 }
-
 
 /** The Droid's brief: the standing rules live in BLENDER_OPS.md; this adds what the latest run found. */
 function droidBrief(run: Run): string {
@@ -93,6 +97,16 @@ function droidBrief(run: Run): string {
   ].join("\n");
 }
 
+/** Best view for the gear: share unblocked by the body, and whether it draws at all. */
+function gearSeen(c: CaseResult): string {
+  const vis = c.gearVisibility;
+  if (!vis) return "–";
+  const best = Object.entries(vis.views).sort(([, a], [, b]) => b.unblocked - a.unblocked)[0];
+  if (!best) return "–";
+  const [view, v] = best;
+  return `${Math.round(v.unblocked * 100)}% ${view}${v.rendered < 0.0005 ? ", draws nothing" : ""}`;
+}
+
 const statusText: Record<CaseResult["status"], string> = {
   clean: "Clean pass",
   suspect: "Suspect pass",
@@ -102,9 +116,11 @@ const statusText: Record<CaseResult["status"], string> = {
 
 export default function BenchPage() {
   const history = readJson<HistoryEntry[]>("history.json") ?? [];
-  const latest = history[0] ? readJson<Run>(path.join("runs", `${history[0].runId}.json`)) : null;
   const baseline = readJson<Run>("baseline.json");
   const corpus = JSON.parse(readFileSync(path.join(process.cwd(), "bench", "corpus.json"), "utf8")) as { cases: { id: string; why?: string }[] };
+  // An --only run checks one case; show the newest run of the whole test set when there is one.
+  const shown = history.find((h) => h.totals.cases >= corpus.cases.length) ?? history[0];
+  const latest = shown ? readJson<Run>(path.join("runs", `${shown.runId}.json`)) : null;
   const why = new Map(corpus.cases.map((c) => [c.id, c.why]));
 
   if (!latest) {
@@ -135,7 +151,7 @@ export default function BenchPage() {
       </div>
       <p className="bench-muted">
         Every case runs <code className="mono">equip.py</code> and <code className="mono">fit_check.py</code> on local Blender. No Tripo, Sandbox, or Factory credits.
-        A pass is <b>suspect</b> when the evidence behind it is weak: blank contact sheets, a body at an odd scale, gear the auto-fix resized, or bow-only rules applied to other gear.
+        A pass is <b>suspect</b> when the evidence behind it is weak: blank contact sheets, a body at an odd scale, gear the auto-fix resized, bow-only rules applied to other gear, or gear a reviewer cannot see in any view.
       </p>
 
       <div className="chip-row bench-chips">
@@ -160,12 +176,13 @@ export default function BenchPage() {
           <p className="bench-muted">This run is the baseline. Later runs are compared to it, and <code className="mono">npm run bench</code> exits 1 on a regression.</p>
         ) : !delta ? (
           <p className="bench-muted">No baseline yet. Set one with <code className="mono">npm run bench -- --set-baseline</code>.</p>
-        ) : !delta.regressions.length && !delta.improvements.length ? (
+        ) : !delta.regressions.length && !delta.improvements.length && !delta.review?.length ? (
           <p className="bench-muted">Same as baseline {delta.baselineRunId}.</p>
         ) : (
           <ul>
             {delta.regressions.map((line) => <li key={line} className="bench-bad">− {line}</li>)}
             {delta.improvements.map((line) => <li key={line} className="bench-good">+ {line}</li>)}
+            {(delta.review ?? []).map((line) => <li key={line}>? {line} (not a regression: check the reason)</li>)}
           </ul>
         )}
       </section>
@@ -195,6 +212,7 @@ export default function BenchPage() {
                   <div><dt>Gap</dt><dd>{c.finalGapM !== null ? `${(c.finalGapM * 100).toFixed(1)} cm` : "–"}</dd></div>
                   <div><dt>Body</dt><dd>{last.gear.bodyHeightM} m</dd></div>
                   <div><dt>Gear</dt><dd>{first.gear.longestM} → {last.gear.longestM} m</dd></div>
+                  <div><dt>Gear seen</dt><dd>{gearSeen(c)}</dd></div>
                   <div><dt>Time</dt><dd>{c.seconds}s</dd></div>
                   <div><dt>Baseline</dt><dd>{base ? statusText[base.status] : "new case"}</dd></div>
                 </dl>

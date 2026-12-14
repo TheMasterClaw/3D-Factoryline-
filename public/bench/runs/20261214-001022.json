@@ -1,0 +1,165 @@
+{
+  "runId": "20261214-001022",
+  "at": "2026-12-14T00:10:22.738Z",
+  "label": "only ranger-sword",
+  "git": {
+    "sha": "4170117",
+    "dirty": false
+  },
+  "blender": "Blender 5.2.1 LTS",
+  "scripts": {
+    "fitCheck": "b188c8c2f5",
+    "equip": "e771c98008"
+  },
+  "totals": {
+    "cases": 1,
+    "passed": 1,
+    "clean": 0,
+    "suspect": 1,
+    "firstTryPassed": 0,
+    "finalOverlap": 0,
+    "meanSeconds": 30.7
+  },
+  "cases": [
+    {
+      "id": "ranger-sword",
+      "label": "Ranger + sword",
+      "rig": "UE (CHAR_ARM)",
+      "gear": "sword",
+      "pass": true,
+      "tries": 2,
+      "firstTryOverlap": 916,
+      "finalOverlap": 0,
+      "finalGapM": 0.039,
+      "finalBone": "spine_03",
+      "finalIssues": [],
+      "fixes": [
+        "moved the bow to a back carry on spine_03 (0.09m off the back, tilt -20°, idle 0 / arms 0 / walk 0)"
+      ],
+      "attempts": [
+        {
+          "try": 1,
+          "pass": false,
+          "issues": [
+            "Idle pose: bow intersects the body (785 triangle pairs, BVH overlap).",
+            "Bow is parented to the hand but its mesh passes through the torso. Orientation is wrong.",
+            "Arms-up pose: overlap grows to 916 triangle pairs.",
+            "Walk frame (Jog_Fwd_Loop): overlap is 665 triangle pairs."
+          ],
+          "poses": {
+            "idle": 785,
+            "armsUp": 916,
+            "walk": 665
+          },
+          "gear": {
+            "bone": "hand_r",
+            "longestM": 0.95,
+            "upDot": 0.342,
+            "center": [
+              -0.441,
+              0.047,
+              1.581
+            ],
+            "bodyHeightM": 1.875,
+            "gapM": 0
+          },
+          "fixesApplied": [],
+          "renders": {
+            "front": "try1-front.png",
+            "side": "try1-side.png",
+            "back": "try1-back.png"
+          }
+        },
+        {
+          "try": 2,
+          "pass": true,
+          "issues": [],
+          "poses": {
+            "idle": 0,
+            "armsUp": 0,
+            "walk": 0
+          },
+          "gear": {
+            "bone": "spine_03",
+            "longestM": 1.163,
+            "upDot": 0.94,
+            "center": [
+              0.154,
+              0.228,
+              1.733
+            ],
+            "bodyHeightM": 1.875,
+            "gapM": 0.039
+          },
+          "fixesApplied": [
+            "moved the bow to a back carry on spine_03 (0.09m off the back, tilt -20°, idle 0 / arms 0 / walk 0)"
+          ],
+          "renders": {
+            "front": "try2-front.png",
+            "side": "try2-side.png",
+            "back": "try2-back.png"
+          }
+        }
+      ],
+      "coverage": {
+        "try1-back.png": 0.0705,
+        "try1-front.png": 0.0697,
+        "try1-side.png": 0.0428,
+        "try2-back.png": 0.0705,
+        "try2-front.png": 0.0697,
+        "try2-side.png": 0.0428
+      },
+      "gearVisibility": {
+        "gear": "GreenwoodSword",
+        "views": {
+          "front": {
+            "unblocked": 0.093,
+            "rendered": 0
+          },
+          "side": {
+            "unblocked": 1,
+            "rendered": 0
+          },
+          "back": {
+            "unblocked": 1,
+            "rendered": 0
+          }
+        },
+        "clearMaterials": [
+          {
+            "object": "GreenwoodSword",
+            "material": "Metal",
+            "alpha": 0
+          },
+          {
+            "object": "GreenwoodSword",
+            "material": "Red",
+            "alpha": 0
+          },
+          {
+            "object": "GreenwoodSword",
+            "material": "Gold",
+            "alpha": 0
+          },
+          {
+            "object": "GreenwoodSword",
+            "material": "Brown",
+            "alpha": 0
+          }
+        ]
+      },
+      "flags": [
+        "The sword is in clear view but draws nothing in the contact sheets. Its materials have alpha 0: GreenwoodSword (Metal, Red, Gold, Brown).",
+        "Report calls the sword a bow: the rules and the back-carry fix are bow-specific."
+      ],
+      "status": "suspect",
+      "seconds": 30.7
+    }
+  ],
+  "vsBaseline": {
+    "baselineRunId": "20261214-000816",
+    "regressions": [],
+    "improvements": [],
+    "review": []
+  }
+}

@@ -1,10 +1,10 @@
 {
-  "runId": "20261213-234524",
-  "at": "2026-12-13T23:45:24.139Z",
-  "label": "Baseline: fit_check.py as of bf28515",
+  "runId": "20261214-000816",
+  "at": "2026-12-14T00:08:16.760Z",
+  "label": "baseline: bench checks gear visibility and clear materials",
   "git": {
-    "sha": "bf28515",
-    "dirty": true
+    "sha": "4170117",
+    "dirty": false
   },
   "blender": "Blender 5.2.1 LTS",
   "scripts": {
@@ -18,7 +18,7 @@
     "suspect": 3,
     "firstTryPassed": 0,
     "finalOverlap": 0,
-    "meanSeconds": 17.7
+    "meanSeconds": 20.9
   },
   "cases": [
     {
@@ -109,9 +109,27 @@
         "try2-front.png": 0.0713,
         "try2-side.png": 0.0447
       },
+      "gearVisibility": {
+        "gear": "GreenwoodBow",
+        "views": {
+          "front": {
+            "unblocked": 0.55,
+            "rendered": 0.0036
+          },
+          "side": {
+            "unblocked": 0.811,
+            "rendered": 0.0032
+          },
+          "back": {
+            "unblocked": 1,
+            "rendered": 0.0046
+          }
+        },
+        "clearMaterials": []
+      },
       "flags": [],
       "status": "clean",
-      "seconds": 14.4
+      "seconds": 16.4
     },
     {
       "id": "ranger-bow",
@@ -201,9 +219,27 @@
         "try2-front.png": 0.0713,
         "try2-side.png": 0.0447
       },
+      "gearVisibility": {
+        "gear": "GreenwoodBow",
+        "views": {
+          "front": {
+            "unblocked": 0.55,
+            "rendered": 0.0036
+          },
+          "side": {
+            "unblocked": 0.811,
+            "rendered": 0.0032
+          },
+          "back": {
+            "unblocked": 1,
+            "rendered": 0.0046
+          }
+        },
+        "clearMaterials": []
+      },
       "flags": [],
       "status": "clean",
-      "seconds": 26
+      "seconds": 26.6
     },
     {
       "id": "ranger-sword",
@@ -293,11 +329,51 @@
         "try2-front.png": 0.0697,
         "try2-side.png": 0.0428
       },
+      "gearVisibility": {
+        "gear": "GreenwoodSword",
+        "views": {
+          "front": {
+            "unblocked": 0.093,
+            "rendered": 0
+          },
+          "side": {
+            "unblocked": 1,
+            "rendered": 0
+          },
+          "back": {
+            "unblocked": 1,
+            "rendered": 0
+          }
+        },
+        "clearMaterials": [
+          {
+            "object": "GreenwoodSword",
+            "material": "Metal",
+            "alpha": 0
+          },
+          {
+            "object": "GreenwoodSword",
+            "material": "Red",
+            "alpha": 0
+          },
+          {
+            "object": "GreenwoodSword",
+            "material": "Gold",
+            "alpha": 0
+          },
+          {
+            "object": "GreenwoodSword",
+            "material": "Brown",
+            "alpha": 0
+          }
+        ]
+      },
       "flags": [
+        "The sword is in clear view but draws nothing in the contact sheets. Its materials have alpha 0: GreenwoodSword (Metal, Red, Gold, Brown).",
         "Report calls the sword a bow: the rules and the back-carry fix are bow-specific."
       ],
       "status": "suspect",
-      "seconds": 26.6
+      "seconds": 30.6
     },
     {
       "id": "knight-bow",
@@ -387,12 +463,46 @@
         "try2-front.png": 0.003,
         "try2-side.png": 0.0026
       },
+      "gearVisibility": {
+        "gear": "GreenwoodBow",
+        "views": {
+          "front": {
+            "unblocked": 0.411,
+            "rendered": 0.0035
+          },
+          "side": {
+            "unblocked": 0.917,
+            "rendered": 0.0033
+          },
+          "back": {
+            "unblocked": 1,
+            "rendered": 0.0046
+          }
+        },
+        "clearMaterials": [
+          {
+            "object": "Knight",
+            "material": "Armor",
+            "alpha": 0
+          },
+          {
+            "object": "Knight",
+            "material": "Skin",
+            "alpha": 0
+          },
+          {
+            "object": "Knight",
+            "material": "Boots",
+            "alpha": 0
+          }
+        ]
+      },
       "flags": [
-        "Blank contact sheet: try2-back.png 0.4%, try2-front.png 0.3%, try2-side.png 0.3% visible. The character did not render, so a reviewer cannot see the fit.",
+        "Blank contact sheet: try2-back.png 0.4%, try2-front.png 0.3%, try2-side.png 0.3% visible. The character did not render, so a reviewer cannot see the fit. Materials with alpha 0: Knight (Armor, Skin, Boots).",
         "Body measures 5.599 m tall. Sizing rules are ratios of height, so a unit-scale mistake goes unnoticed."
       ],
       "status": "suspect",
-      "seconds": 11.5
+      "seconds": 14.6
     },
     {
       "id": "knight-sword",
@@ -483,14 +593,78 @@
         "try2-front.png": 0,
         "try2-side.png": 0
       },
+      "gearVisibility": {
+        "gear": "GreenwoodSword",
+        "views": {
+          "front": {
+            "unblocked": 0.093,
+            "rendered": 0
+          },
+          "side": {
+            "unblocked": 1,
+            "rendered": 0
+          },
+          "back": {
+            "unblocked": 1,
+            "rendered": 0
+          }
+        },
+        "clearMaterials": [
+          {
+            "object": "GreenwoodSword",
+            "material": "Metal",
+            "alpha": 0
+          },
+          {
+            "object": "GreenwoodSword",
+            "material": "Red",
+            "alpha": 0
+          },
+          {
+            "object": "GreenwoodSword",
+            "material": "Gold",
+            "alpha": 0
+          },
+          {
+            "object": "GreenwoodSword",
+            "material": "Brown",
+            "alpha": 0
+          },
+          {
+            "object": "Knight",
+            "material": "Armor",
+            "alpha": 0
+          },
+          {
+            "object": "Knight",
+            "material": "Skin",
+            "alpha": 0
+          },
+          {
+            "object": "Knight",
+            "material": "Boots",
+            "alpha": 0
+          }
+        ]
+      },
       "flags": [
-        "Blank contact sheet: try2-back.png 0.0%, try2-front.png 0.0%, try2-side.png 0.0% visible. The character did not render, so a reviewer cannot see the fit.",
+        "Blank contact sheet: try2-back.png 0.0%, try2-front.png 0.0%, try2-side.png 0.0% visible. The character did not render, so a reviewer cannot see the fit. Materials with alpha 0: Knight (Armor, Skin, Boots).",
+        "The sword is in clear view but draws nothing in the contact sheets. Its materials have alpha 0: GreenwoodSword (Metal, Red, Gold, Brown).",
         "Body measures 5.599 m tall. Sizing rules are ratios of height, so a unit-scale mistake goes unnoticed.",
         "Auto-fix resized the sword from 0.942 m to 3.502 m (×3.7).",
         "Report calls the sword a bow: the rules and the back-carry fix are bow-specific."
       ],
       "status": "suspect",
-      "seconds": 9.8
+      "seconds": 16.2
     }
-  ]
+  ],
+  "vsBaseline": {
+    "baselineRunId": "20261213-234524",
+    "regressions": [
+      "ranger-sword: 2 trust flags, baseline had 1",
+      "knight-sword: 5 trust flags, baseline had 4"
+    ],
+    "improvements": [],
+    "review": []
+  }
 }

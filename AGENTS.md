@@ -22,7 +22,7 @@ Next.js 15 (App Router) app that takes LOAR's Greenwood characters through Tripo
 - `lib/blender-jobs.ts`, `app/api/blender/jobs/*`, `components/BlenderJobs.tsx`: Blender jobs. Each job is one persistent Vercel Sandbox (tagged `app=factoryline-blender`) running `droid exec` detached. `scripts/blender-job/run.sh` and `status.py` run inside it; the prompt contract (`out/`, `out/renders/`, `out/result.json`) is in `buildPrompt`.
 - `lib/blender-pipeline.ts`, `app/api/blender/pipelines/*`, `components/ModelViewer.tsx`: the character pipeline. Stage definitions and briefs live in `blender-pipeline.ts`; a stage job (kind `stage`, named `<pipeline-id>-s<stage>[r<attempt>]`) starts the next stage when it passes (`result.ok` plus the stage GLB), or retries with the failure as feedback. The panel groups stages into pipelines and shows every stage's renders, result, and GLBs in an orbitable three.js viewer.
 - `public/fitcheck/`: recorded fit-check reports and contact sheets.
-- `bench/corpus.json`, `scripts/bench-fit.ts`, `public/bench/`: fit-check test set, runner, and recorded runs (`baseline.json`, `history.json`).
+- `bench/corpus.json`, `bench/blender/`, `scripts/bench-fit.ts`, `public/bench/`: fit-check test set, its Blender helpers, runner, and recorded runs (`baseline.json`, `history.json`).
 
 ## Rules
 

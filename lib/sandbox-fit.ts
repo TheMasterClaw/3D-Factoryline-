@@ -1,7 +1,17 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Writable } from "node:stream";
-import { withRetry } from "./loar-model";
+import { Agent, fetch as undiciFetch } from "undici";
+
+/**
+ * HTTP/1.1 for every Sandbox API call. undici 8 (the SDK's client) negotiates HTTP/2 by default,
+ * which multiplexes every job onto one connection; with ten jobs streaming Blender logs at once that
+ * connection's streams were reset (ERR_HTTP2_STREAM_ERROR) and most jobs failed together. Separate
+ * HTTP/1.1 connections fail one at a time. bodyTimeout 0 matches the SDK: log streams sit idle while Blender works.
+ */
+const HTTP1 = new Agent({ bodyTimeout: 0, allowH2: false });
+const sandboxFetch = ((input: Parameters<typeof undiciFetch>[0], init?: Parameters<typeof undiciFetch>[1]) =>
+  undiciFetch(input, { ...init, dispatcher: HTTP1 })) as unknown as typeof globalThis.fetch;
 
 export type SandboxAuth = "token" | "oidc" | "missing";
 
@@ -102,6 +112,89 @@ export async function runWrenFitInSandbox(onLine: (line: string) => void): Promi
  */
 export async function runFitInSandbox(job: FitJob, onLine: (line: string) => void): Promise<FitRunResult> {
   const started = Date.now();
+  for (let attempt = 1; ; attempt += 1) {
+    const { retryable, ...result } = await runFitOnce(job, onLine, started);
+    // One more try for a dropped connection, while the route's 300s budget still has room for it.
+    if (!retryable || attempt >= JOB_TRIES || Date.now() - started > JOB_RETRY_BEFORE_MS) return result;
+    onLine(`That try was cut off (${result.reason}). Trying the job again in a new sandbox.`);
+  }
+}
+
+/** Whole-job tries when the connection drops mid-run. */
+const JOB_TRIES = 2;
+/** No new whole-job try after this long, so a retry still fits in the fit route's maxDuration (300s). */
+const JOB_RETRY_BEFORE_MS = 150_000;
+/** How long sandbox create waits for a free slot when the account is at its concurrency limit. */
+const SLOT_WAIT_MS = 120_000;
+/** A snapshot boot only runs Equip and the fit check (about 25s), so a stray VM frees its slot soon. */
+const SNAPSHOT_VM_TIMEOUT_MS = 4 * 60 * 1000;
+/** A boot without a snapshot apt-installs Blender first. */
+const INSTALL_VM_TIMEOUT_MS = 15 * 60 * 1000;
+
+/** The message, plus the cause undici hides behind "fetch failed" (ECONNRESET, UND_ERR_SOCKET, ...). */
+function errorText(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause as { code?: string; message?: string } | undefined;
+  const detail = cause ? cause.code ?? cause.message : undefined;
+  return detail && !error.message.includes(detail) ? `${error.message}: ${detail}` : error.message;
+}
+
+/** Vercel's "Concurrency limit exceeded" 429: wait for a slot instead of failing the job. */
+function atSandboxLimit(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } })?.response?.status;
+  return status === 429 || /concurrency limit|status code 429/i.test(errorText(error));
+}
+
+/** A thrown error worth one more try: dropped connections, resets, timeouts, 429s and 5xx. Not bad credentials or bad input. */
+function transient(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } })?.response?.status;
+  if (typeof status === "number") return status === 429 || status >= 500;
+  return /fetch failed|socket|ECONNRESET|ETIMEDOUT|EPIPE|aborted|terminated|network|stream/i.test(errorText(error));
+}
+
+/**
+ * Creates the sandbox. At the account's concurrency limit it waits for a slot, up to SLOT_WAIT_MS.
+ * Other transient failures get two quick retries. getOrCreate is by name, so a retry after a lost
+ * response picks up the sandbox the first attempt made. If create still fails, a sandbox made under
+ * that name is stopped, so it does not hold a slot until its timeout.
+ */
+async function createSandbox<S extends { stop: () => Promise<unknown> }>(
+  make: () => Promise<S>,
+  findByName: () => Promise<S>,
+  onLine: (line: string) => void,
+): Promise<S> {
+  const waitUntil = Date.now() + SLOT_WAIT_MS;
+  let quickTries = 0;
+  let saidWaiting = false;
+  for (;;) {
+    try {
+      return await make();
+    } catch (error) {
+      // An earlier try's lost response did create it: pick that one up.
+      if (/already exists/i.test(errorText(error))) {
+        const made = await findByName().catch(() => null);
+        if (made) return made;
+      }
+      if (atSandboxLimit(error) && Date.now() < waitUntil) {
+        if (!saidWaiting) onLine("Every sandbox slot on the account is busy. Waiting for one to free up.");
+        saidWaiting = true;
+        await new Promise((resolve) => setTimeout(resolve, 4000 + Math.floor(Math.random() * 2000)));
+        continue;
+      }
+      if (!atSandboxLimit(error) && transient(error) && quickTries < 2) {
+        quickTries += 1;
+        const waitMs = 1000 * 2 ** (quickTries - 1) + Math.floor(Math.random() * 500);
+        onLine(`Sandbox create failed (${errorText(error)}). Retry ${quickTries}/2 in ${(waitMs / 1000).toFixed(1)}s.`);
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        continue;
+      }
+      await findByName().then((stray) => stray.stop()).catch(() => undefined);
+      throw error;
+    }
+  }
+}
+
+async function runFitOnce(job: FitJob, onLine: (line: string) => void, started: number): Promise<FitRunResult & { retryable?: boolean }> {
   const creds = sandboxCredentials();
   const auth = sandboxAuth();
   const fail = (reason: string, extra: Partial<FitRunResult> = {}): FitRunResult => ({
@@ -140,13 +233,11 @@ export async function runFitInSandbox(job: FitJob, onLine: (line: string) => voi
     const common = {
       name,
       persistent: false as const,
-      timeout: 15 * 60 * 1000,
+      timeout: snapshotId ? SNAPSHOT_VM_TIMEOUT_MS : INSTALL_VM_TIMEOUT_MS,
       ...(creds ?? {}),
+      fetch: sandboxFetch,
     };
-    // getOrCreate by name, so a retry after a lost response picks up the sandbox the first
-    // attempt already made instead of failing with "name already exists".
-    sandbox = await withRetry(
-      "Sandbox create",
+    sandbox = await createSandbox(
       () =>
         snapshotId
           ? Sandbox.getOrCreate({
@@ -160,6 +251,7 @@ export async function runFitInSandbox(job: FitJob, onLine: (line: string) => voi
               ...common,
               networkPolicy: "allow-all",
             }),
+      () => Sandbox.get({ name, ...(creds ?? {}), fetch: sandboxFetch }),
       onLine,
     );
     const sessionId = sandbox.currentSession().sessionId;
@@ -213,7 +305,8 @@ export async function runFitInSandbox(job: FitJob, onLine: (line: string) => voi
         "--character", checked, "--out-dir", "fit-out", "--name", job.name, "--gear", "bow",
         "--note", `Live Vercel Sandbox run ${sessionId}.`,
       ],
-      timeoutMs: 8 * 60 * 1000,
+      // Inside the VM's own timeout; the fit check takes seconds from a snapshot.
+      timeoutMs: snapshotId ? 3 * 60 * 1000 : 8 * 60 * 1000,
       stdout: sink,
       stderr: sink,
     });
@@ -259,9 +352,9 @@ export async function runFitInSandbox(job: FitJob, onLine: (line: string) => voi
         : `Vercel Sandbox ${sessionId} ran, and the fit check did not produce a report (Blender exited ${fit.exitCode}).`,
     };
   } catch (error) {
-    const message = scrub(error instanceof Error ? error.message : "Sandbox call failed", creds?.token);
+    const message = scrub(error instanceof Error ? errorText(error) : "Sandbox call failed", creds?.token);
     onLine(message);
-    return fail(message);
+    return { ...fail(message), retryable: transient(error) };
   } finally {
     await sandbox?.stop().catch(() => undefined);
   }
