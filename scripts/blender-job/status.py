@@ -110,6 +110,14 @@ def exit_code():
         return None
 
 
+def handoff():
+    try:
+        with open(os.path.join(ROOT, "job", "handoff.json"), encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return None
+
+
 def title():
     try:
         with open(os.path.join(ROOT, "job", "job.json"), encoding="utf-8") as handle:
@@ -127,6 +135,7 @@ status.update(
         "errors": tail(os.path.join(ROOT, "job", "droid.err"), 20) + tail(os.path.join(ROOT, "job", "setup.log"), 10),
         "files": outputs(),
         "result": result_json(),
+        "handoff": handoff(),
     }
 )
 print(json.dumps(status, ensure_ascii=False))

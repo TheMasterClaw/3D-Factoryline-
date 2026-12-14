@@ -3,6 +3,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { downloadLoarGlb, ENTITY_ID, withRetry } from "./loar-model";
 import { sandboxAuth, sandboxCredentials } from "./sandbox-fit";
+import { MAX_ATTEMPT, parseStageName, PIPELINE_ID, STAGES, stageName, stageTitle } from "./blender-pipeline";
 
 /**
  * Blender jobs: each job boots its own Vercel Sandbox from the Blender snapshot, uploads the
@@ -16,10 +17,25 @@ export const JOB_NAME = /^bj-[a-z0-9-]{3,60}$/;
 export const MAX_INPUT_BYTES = 25_000_000;
 export const MAX_INPUT_FILES = 8;
 
-export type JobKind = "greenwood" | "task";
+export type JobKind = "greenwood" | "task" | "stage";
 export type JobState = "starting" | "running" | "done" | "failed" | "stopped";
 export type JobInput = { name: string; content: Uint8Array };
-export type JobSpec = { kind: JobKind; title: string; brief: string; inputs: JobInput[] };
+export type JobSpec = {
+  kind: JobKind;
+  title: string;
+  brief: string;
+  inputs: JobInput[];
+  /** Fixed sandbox name. Starting a job whose sandbox already exists returns that job instead. */
+  name?: string;
+  /** Title stored in the sandbox tags, when it differs from the prompt title. */
+  tagTitle?: string;
+  /** Extra fields for job/job.json. */
+  meta?: Record<string, unknown>;
+};
+/** Where a pipeline stage job sits: its pipeline id, stage index, and retry attempt (0 = first run). */
+export type StageRef = { id: string; stage: number; attempt: number };
+/** What a finished stage started next. Written to job/handoff.json in the stage's sandbox. */
+export type Handoff = { next: string | null; note: string; error?: string; at: number };
 
 export type JobSummary = {
   name: string;
@@ -28,6 +44,7 @@ export type JobSummary = {
   state: JobState;
   vm: string;
   createdAt: number;
+  pipeline: StageRef | null;
 };
 
 export type JobEvent = { kind: "say" | "tool" | "error" | "other"; text: string };
@@ -44,6 +61,7 @@ export type JobDetail = JobSummary & {
   files: Array<{ path: string; size: number }>;
   result: unknown;
   reason: string | null;
+  handoff: Handoff | null;
 };
 
 export class JobError extends Error {
@@ -65,6 +83,16 @@ function jobTimeoutMs(): number {
   // Hobby sandboxes stop at 45 minutes; Pro allows more.
   const minutes = Number(process.env.BLENDER_JOB_TIMEOUT_MIN);
   return (Number.isFinite(minutes) && minutes >= 10 && minutes <= 300 ? minutes : 40) * MINUTE;
+}
+
+function vcpuResources(): { resources?: { vcpus: number } } {
+  const vcpus = Number(process.env.BLENDER_JOB_VCPUS);
+  return Number.isInteger(vcpus) && vcpus >= 1 && vcpus <= 8 ? { resources: { vcpus } } : {};
+}
+
+function pipelineRetries(): number {
+  const retries = Number(process.env.BLENDER_PIPELINE_RETRIES ?? 1);
+  return Number.isInteger(retries) && retries >= 0 && retries <= 3 ? retries : 1;
 }
 
 function snapshotId(): string | undefined {
@@ -112,10 +140,11 @@ async function sandboxApi() {
 }
 
 function summaryOf(name: string, tags: Record<string, string> | undefined, vm: string, createdAt: number): JobSummary {
-  const kind: JobKind = tags?.kind === "greenwood" ? "greenwood" : "task";
+  const kind: JobKind = tags?.kind === "greenwood" || tags?.kind === "stage" ? tags.kind : "task";
   let state = (tags?.state ?? "failed") as JobState;
   if (LIVE_STATES.has(state) && !ACTIVE_VM.has(vm)) state = "stopped";
-  return { name, kind, title: (tags?.title ?? name).replace(/-/g, " "), state, vm, createdAt };
+  const pipeline = kind === "stage" ? parseStageName(name) : null;
+  return { name, kind, title: (tags?.title ?? name).replace(/-/g, " "), state, vm, createdAt, pipeline };
 }
 
 const OUTPUT_CONTRACT = `## Deliver
@@ -218,32 +247,52 @@ async function runningJobs(): Promise<number> {
   return jobs.filter((job) => LIVE_STATES.has(job.state)).length;
 }
 
-/** Boots the sandbox, uploads everything, and starts the Droid. Returns as soon as the Droid is running. */
-export async function startJob(spec: JobSpec, cap: number): Promise<JobSummary> {
+/**
+ * Boots the sandbox, uploads everything, and starts the Droid. Returns as soon as the Droid is running.
+ * A pipeline handoff skips the cap: it replaces the stage that just finished.
+ */
+export async function startJob(spec: JobSpec, cap: number, { handoff = false } = {}): Promise<JobSummary> {
   const ready = blenderJobsReady();
   if (!ready.ok) throw new JobError(ready.reason, 503);
-  const live = await runningJobs();
-  if (live >= cap) throw new JobError(`${live} Blender jobs are already running (cap ${cap}). Wait for one to finish.`, 429);
+  if (!handoff) {
+    const live = await runningJobs();
+    if (live >= cap) throw new JobError(`${live} Blender jobs are already running (cap ${cap}). Wait for one to finish.`, 429);
+  }
 
   const { Sandbox, creds } = await sandboxApi();
   const title = spec.title.trim().slice(0, 120) || "Blender job";
-  const name = `bj-${slug(title, 32)}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const name = spec.name ?? `bj-${slug(title, 32)}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  if (!JOB_NAME.test(name)) throw new JobError("Bad job name.", 400);
   const timeout = jobTimeoutMs();
-  const tags: Record<string, string> = { app: JOB_APP_TAG, kind: spec.kind, state: "starting", title: slug(title, 60) };
+  const tags: Record<string, string> = { app: JOB_APP_TAG, kind: spec.kind, state: "starting", title: slug(spec.tagTitle ?? title, 60) };
+  const existing = async () => {
+    const found = spec.name ? await Sandbox.get({ name, ...creds }).catch(() => null) : null;
+    return found ? summaryOf(name, found.tags, found.status, found.createdAt.getTime()) : null;
+  };
+  // A fixed name means another poll may already have started this job.
+  const already = await existing();
+  if (already) return already;
 
-  const sandbox = await withRetry("Sandbox create", () =>
-    Sandbox.getOrCreate({
-      name,
-      resume: true,
-      persistent: true,
-      timeout,
-      tags,
-      // The Droid only needs Factory: the CLI download and the model calls both go there.
-      networkPolicy: { allow: FACTORY_DOMAINS },
-      source: { type: "snapshot", snapshotId: snapshotId() as string },
-      ...creds,
-    }),
-  );
+  const params = {
+    name,
+    persistent: true,
+    timeout,
+    tags,
+    ...vcpuResources(),
+    // The Droid only needs Factory: the CLI download and the model calls both go there.
+    networkPolicy: { allow: FACTORY_DOMAINS },
+    source: { type: "snapshot" as const, snapshotId: snapshotId() as string },
+    ...creds,
+  };
+  let sandbox;
+  try {
+    // create (not getOrCreate) for fixed names, so two racing polls cannot both start a Droid in one sandbox.
+    sandbox = await withRetry("Sandbox create", () => (spec.name ? Sandbox.create(params) : Sandbox.getOrCreate({ ...params, resume: true })));
+  } catch (error) {
+    const raced = await existing();
+    if (raced) return raced;
+    throw new JobError(scrub(error instanceof Error ? error.message : "Sandbox create failed."), 502);
+  }
   try {
     const root = process.cwd();
     const jobScripts = path.join(root, "scripts", "blender-job");
@@ -253,7 +302,9 @@ export async function startJob(spec: JobSpec, cap: number): Promise<JobSummary> 
       { path: "job/prompt.md", content: Buffer.from(buildPrompt({ ...spec, title }, sandbox.cwd)) },
       {
         path: "job/job.json",
-        content: Buffer.from(JSON.stringify({ kind: spec.kind, title, brief: spec.brief, inputs: spec.inputs.map((input) => input.name), startedAt: Date.now() }, null, 2)),
+        content: Buffer.from(
+          JSON.stringify({ kind: spec.kind, title, brief: spec.brief, inputs: spec.inputs.map((input) => input.name), startedAt: Date.now(), ...spec.meta }, null, 2),
+        ),
       },
       { path: "BLENDER_OPS.md", content: await readFile(path.join(root, "BLENDER_OPS.md")).catch(() => Buffer.from("# Blender ops\n")) },
       ...(await blenderScripts()),
@@ -278,8 +329,9 @@ export async function startJob(spec: JobSpec, cap: number): Promise<JobSummary> 
 }
 
 /**
- * Lists every job, newest first. With `settle`, a live job whose Droid has exited is finalized
- * (state recorded, VM stopped) even if nobody opens it, so an idle VM does not run to its timeout.
+ * Lists every job, newest first. With \`settle\`, a live job whose Droid has exited (or whose VM
+ * stopped under it) is finalized, so an idle VM does not run to its timeout and a pipeline moves
+ * on to its next stage even if nobody opens the job.
  */
 export async function listJobs({ settle = false } = {}): Promise<JobSummary[]> {
   const { Sandbox, creds } = await sandboxApi();
@@ -290,12 +342,16 @@ export async function listJobs({ settle = false } = {}): Promise<JobSummary[]> {
   if (!settle) return jobs;
   return Promise.all(
     jobs.map(async (job) => {
-      const cmd = page.sandboxes.find((item) => item.name === job.name)?.tags?.cmd;
-      if (job.state !== "running" || !cmd) return job;
+      const tags = page.sandboxes.find((item) => item.name === job.name)?.tags;
+      if (!LIVE_STATES.has(tags?.state ?? "") || !tags?.cmd) return job;
       try {
-        const sandbox = await Sandbox.get({ name: job.name, ...creds });
-        const command = await sandbox.getCommand(cmd);
-        if (command.exitCode === null) return job;
+        if (job.state === "running") {
+          const sandbox = await Sandbox.get({ name: job.name, ...creds });
+          const command = await sandbox.getCommand(tags.cmd);
+          if (command.exitCode === null) return job;
+        } else if (job.kind !== "stage") {
+          return job;
+        }
         const detail = await getJob(job.name);
         return { ...job, state: detail.state, vm: detail.vm };
       } catch {
@@ -304,7 +360,6 @@ export async function listJobs({ settle = false } = {}): Promise<JobSummary[]> {
     }),
   );
 }
-
 async function getSandbox(name: string) {
   if (!JOB_NAME.test(name)) throw new JobError("Unknown job.", 404);
   const { Sandbox, creds } = await sandboxApi();
@@ -322,9 +377,16 @@ async function readStatus(sandbox: Awaited<ReturnType<typeof getSandbox>>): Prom
   return JSON.parse(stdout) as Status;
 }
 
+/** A stage passes only when the Droid exited 0, out/result.json says ok, and the stage's GLB exists. */
+function stagePassed(ref: StageRef, status: Status): boolean {
+  const result = status.result as { ok?: unknown } | null;
+  return result?.ok === true && status.files.some((file) => file.path === `out/${STAGES[ref.stage].output}`);
+}
+
 /**
  * Reads a job's progress. The first read after the Droid exits records the final state in the
- * sandbox tags and stops the VM; later reads resume it briefly (the sandbox is persistent).
+ * sandbox tags, hands a pipeline stage on to the next stage (or a retry), and stops the VM; later
+ * reads resume it briefly (the sandbox is persistent).
  */
 export async function getJob(name: string): Promise<JobDetail> {
   const sandbox = await getSandbox(name);
@@ -333,7 +395,8 @@ export async function getJob(name: string): Promise<JobDetail> {
   const wasLive = LIVE_STATES.has(tags.state ?? "");
   let reason: string | null = null;
 
-  if (wasLive && summary.state === "stopped") {
+  const timedOut = wasLive && summary.state === "stopped";
+  if (timedOut) {
     tags.state = "stopped";
     reason = "The sandbox stopped before the Droid finished (job time limit or a manual stop). Partial output is below.";
     await sandbox.update({ tags, timeout: REVIEW_TIMEOUT_MS }).catch(() => undefined);
@@ -341,7 +404,7 @@ export async function getJob(name: string): Promise<JobDetail> {
 
   const status = await readStatus(sandbox);
   let exitCode = status.exitCode;
-  if (wasLive && summary.state !== "stopped" && exitCode === null && tags.cmd) {
+  if (wasLive && !timedOut && exitCode === null && tags.cmd) {
     // A command killed at its timeout never writes job/exit-code.
     const command = await sandbox.getCommand(tags.cmd).catch(() => null);
     if (command && command.exitCode !== null) exitCode = command.exitCode;
@@ -349,19 +412,189 @@ export async function getJob(name: string): Promise<JobDetail> {
 
   let state = (tags.state ?? "failed") as JobState;
   let vm: string = sandbox.status;
-  if (wasLive && state !== "stopped" && exitCode !== null) {
+  let handoff = status.handoff;
+  if (wasLive && !timedOut && exitCode !== null) {
     state = exitCode === 0 ? "done" : "failed";
+    if (summary.pipeline && state === "done" && !stagePassed(summary.pipeline, status)) {
+      state = "failed";
+      reason = `The Droid finished, but out/result.json does not say ok: true, or out/${STAGES[summary.pipeline.stage].output} is missing.`;
+    }
     tags.state = state;
     await sandbox.update({ tags, timeout: REVIEW_TIMEOUT_MS }).catch(() => undefined);
+    if (state === "failed" && !reason) reason = `The job exited ${exitCode}.`;
+    if (summary.pipeline) handoff = await handOff(sandbox, summary.pipeline, state === "done", status, reason);
+    vm = await sandbox.stop().then(() => "stopped", () => vm);
+  } else if (timedOut && summary.pipeline) {
+    handoff = await handOff(sandbox, summary.pipeline, false, status, "The stage ran out of time before the Droid finished.");
     vm = await sandbox.stop().then(() => "stopped", () => vm);
   }
-  if (state === "failed" && !reason) reason = exitCode === null ? "The job failed." : `The job exited ${exitCode}.`;
+  if (state === "failed" && !reason) {
+    reason =
+      exitCode === null ? "The job failed." : exitCode === 0 && summary.pipeline ? "The stage did not pass its own checks (see out/result.json)." : `The job exited ${exitCode}.`;
+  }
   if (state === "stopped" && !reason) reason = "Stopped before the Droid finished. Partial output is below.";
 
   const { title, ...rest } = status;
-  return scrubDeep({ ...summary, title: title || summary.title, state, vm, ...rest, exitCode, reason });
+  return scrubDeep({ ...summary, title: title || summary.title, state, vm, ...rest, exitCode, reason, handoff: handoff ?? null });
 }
 
+async function readBuffer(sandbox: Awaited<ReturnType<typeof getSandbox>>, file: string): Promise<Buffer | null> {
+  const stream = await sandbox.readFile({ path: file });
+  if (!stream) return null;
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream as Readable) chunks.push(Buffer.from(chunk as Uint8Array));
+  return Buffer.concat(chunks);
+}
+
+type PipelineMeta = { id: string; title: string; character: string; stage: number; attempt: number };
+
+type StageStart = { id: string; title: string; character: string; stage: number; attempt: number; input: JobInput | null; feedback?: string };
+
+function stageSpec(start: StageStart): JobSpec {
+  const stage = STAGES[start.stage];
+  const brief = stage.brief(start.character, start.input?.name ?? null) + (start.feedback ? `\n\n## Previous attempt\n\n${start.feedback}` : "");
+  const meta: PipelineMeta = { id: start.id, title: start.title, character: start.character, stage: start.stage, attempt: start.attempt };
+  return {
+    kind: "stage",
+    name: stageName(start.id, start.stage, start.attempt),
+    title: `${stageTitle(start.title, start.stage)}${start.attempt ? ` (attempt ${start.attempt + 1})` : ""}`,
+    tagTitle: start.title,
+    brief,
+    inputs: start.input ? [start.input] : [],
+    meta: { pipeline: meta },
+  };
+}
+
+/** What the next attempt is told about the one that failed. */
+function feedbackOf(attempt: number, status: Status, reason: string | null): string {
+  const result = (status.result ?? {}) as { summary?: unknown; checks?: unknown; notes?: unknown; error?: unknown };
+  const lines = [`Attempt ${attempt + 1} of this stage did not pass. ${reason ?? ""}`.trim()];
+  if (typeof result.summary === "string") lines.push(`Its summary: ${result.summary}`);
+  if (typeof result.error === "string") lines.push(`Its result error: ${result.error}`);
+  const failed = Array.isArray(result.checks) ? result.checks.filter((check) => check && (check as { pass?: unknown }).pass !== true) : [];
+  if (failed.length) lines.push("Checks that failed:", ...failed.slice(0, 12).map((check) => `- ${JSON.stringify(check)}`));
+  if (Array.isArray(result.notes) && result.notes.length) lines.push("Its notes:", ...result.notes.slice(0, 12).map((note) => `- ${String(note)}`));
+  if (!status.result) lines.push("It wrote no out/result.json. Budget your time and write the result before the sandbox stops.");
+  lines.push("You start from the same input with an empty out/. Fix these problems first, then deliver the full stage.");
+  return lines.join("\n").slice(0, 4000);
+}
+
+async function nextStage(
+  sandbox: Awaited<ReturnType<typeof getSandbox>>,
+  ref: StageRef,
+  passed: boolean,
+  status: Status,
+  reason: string | null,
+  manual: boolean,
+): Promise<Handoff> {
+  const at = Date.now();
+  const raw = await readBuffer(sandbox, "job/job.json");
+  const meta = raw ? ((JSON.parse(raw.toString("utf8")) as { pipeline?: PipelineMeta }).pipeline ?? null) : null;
+  if (!meta) throw new JobError("job/job.json has no pipeline record.", 500);
+  const base = { id: ref.id, title: meta.title, character: meta.character };
+  const label = STAGES[ref.stage].label;
+
+  if (passed) {
+    if (ref.stage === STAGES.length - 1) return { next: null, note: "Every stage passed.", at };
+    const output = STAGES[ref.stage].output;
+    const content = await readBuffer(sandbox, `out/${output}`);
+    if (!content) throw new JobError(`out/${output} is missing.`, 500);
+    const job = await startJob(stageSpec({ ...base, stage: ref.stage + 1, attempt: 0, input: { name: output, content } }), 0, { handoff: true });
+    return { next: job.name, note: `${label} passed. Started ${STAGES[ref.stage + 1].label}.`, at };
+  }
+
+  const limit = manual ? MAX_ATTEMPT : Math.min(pipelineRetries(), MAX_ATTEMPT);
+  if (ref.attempt >= limit) {
+    return { next: null, note: `${label} did not pass after ${ref.attempt + 1} attempt(s). Review it, then press Continue to run it again.`, at };
+  }
+  let input: JobInput | null = null;
+  if (ref.stage > 0) {
+    const inputName = STAGES[ref.stage - 1].output;
+    const content = await readBuffer(sandbox, `inputs/${inputName}`);
+    if (!content) throw new JobError(`inputs/${inputName} is missing, so the stage cannot be retried.`, 500);
+    input = { name: inputName, content };
+  }
+  const job = await startJob(
+    stageSpec({ ...base, stage: ref.stage, attempt: ref.attempt + 1, input, feedback: feedbackOf(ref.attempt, status, reason) }),
+    0,
+    { handoff: true },
+  );
+  return { next: job.name, note: `${label} did not pass. Started attempt ${ref.attempt + 2}.`, at };
+}
+
+/** Starts the next stage (or a retry) and records the outcome in the finished stage's sandbox. */
+async function handOff(
+  sandbox: Awaited<ReturnType<typeof getSandbox>>,
+  ref: StageRef,
+  passed: boolean,
+  status: Status,
+  reason: string | null,
+  manual = false,
+): Promise<Handoff> {
+  let handoff: Handoff;
+  try {
+    handoff = await nextStage(sandbox, ref, passed, status, reason, manual);
+  } catch (error) {
+    handoff = { next: null, note: "The next stage did not start. Press Continue to try again.", error: scrub(error instanceof Error ? error.message : String(error)), at: Date.now() };
+  }
+  await sandbox.writeFiles([{ path: "job/handoff.json", content: Buffer.from(JSON.stringify(handoff)) }]).catch(() => undefined);
+  return handoff;
+}
+
+/** Starts a character pipeline at \`from\` (0 = Model). Starting later needs the previous stage's GLB. */
+export async function startPipeline(
+  options: { title: string; character: string; from?: number; input?: Uint8Array | null },
+  cap: number,
+): Promise<JobSummary> {
+  const from = options.from ?? 0;
+  if (!Number.isInteger(from) || from < 0 || from >= STAGES.length) throw new JobError("Unknown start stage.", 400);
+  if (from > 0 && !options.input?.byteLength) throw new JobError(`Starting at ${STAGES[from].label} needs the ${STAGES[from - 1].output} from the stage before.`, 400);
+  const title = options.title.trim().slice(0, 80) || "Character";
+  const character = options.character.trim().slice(0, 2000);
+  if (!character) throw new JobError("Describe the character.", 400);
+  const id = `bj-${slug(title, 24)}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 4)}`;
+  const input = from > 0 && options.input ? { name: STAGES[from - 1].output, content: options.input } : null;
+  return startJob(stageSpec({ id, title, character, stage: from, attempt: 0, input }), cap);
+}
+
+async function pipelineJobs(id: string): Promise<JobSummary[]> {
+  if (!PIPELINE_ID.test(id)) throw new JobError("Unknown pipeline.", 404);
+  const jobs = (await listJobs()).filter((job) => job.pipeline?.id === id);
+  if (!jobs.length) throw new JobError("Unknown pipeline.", 404);
+  return jobs;
+}
+
+/**
+ * Moves a stuck pipeline on from its newest stage: starts the next stage if that one passed, or
+ * runs it again (past the automatic retry limit) if it did not.
+ */
+export async function continuePipeline(id: string): Promise<Handoff> {
+  const jobs = await pipelineJobs(id);
+  if (jobs.some((job) => LIVE_STATES.has(job.state))) throw new JobError("A stage is still running.", 409);
+  const order = (job: JobSummary) => (job.pipeline?.stage ?? 0) * 100 + (job.pipeline?.attempt ?? 0);
+  const latest = jobs.reduce((a, b) => (order(b) > order(a) ? b : a));
+  const ref = latest.pipeline as StageRef;
+  if (latest.state === "done" && ref.stage === STAGES.length - 1) return { next: null, note: "Every stage passed.", at: Date.now() };
+  const sandbox = await getSandbox(latest.name);
+  const status = await readStatus(sandbox);
+  const passed = latest.state === "done";
+  const handoff = await handOff(sandbox, ref, passed, status, passed ? null : "It was stopped or failed; the owner asked for another attempt.", true);
+  await sandbox.stop().catch(() => undefined);
+  if (handoff.error) throw new JobError(handoff.error, 502);
+  return handoff;
+}
+
+export async function stopPipeline(id: string): Promise<number> {
+  const live = (await pipelineJobs(id)).filter((job) => LIVE_STATES.has(job.state));
+  await Promise.all(live.map((job) => stopJob(job.name)));
+  return live.length;
+}
+
+export async function deletePipeline(id: string): Promise<number> {
+  const jobs = await pipelineJobs(id);
+  await Promise.all(jobs.map((job) => deleteJob(job.name)));
+  return jobs.length;
+}
 export async function stopJob(name: string): Promise<void> {
   const sandbox = await getSandbox(name);
   const tags = { ...(sandbox.tags ?? {}) };

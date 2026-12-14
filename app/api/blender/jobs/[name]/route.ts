@@ -2,7 +2,8 @@ import { requireOwner } from "@/lib/owner";
 import { deleteJob, getJob, JobError, stopJob } from "@/lib/blender-jobs";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+// A read that settles a pipeline stage also boots the next stage's sandbox.
+export const maxDuration = 300;
 
 type Params = { params: Promise<{ name: string }> };
 
