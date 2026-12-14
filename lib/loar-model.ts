@@ -3,6 +3,11 @@ import { GREENWOOD_UNIVERSE } from "./backlog";
 export const ENTITY_ID = /^[0-9a-f-]{36}$/i;
 export const MAX_GLB_BYTES = 20_000_000;
 
+/** Write-back is on whenever LOAR_API_KEY is set. LOAR_WRITEBACK=false is the explicit opt-out. */
+export function writebackEnabled(): boolean {
+  return Boolean(process.env.LOAR_API_KEY) && process.env.LOAR_WRITEBACK !== "false";
+}
+
 type EntityMeta = {
   modelUrl?: string;
   model3d?: { glbUrl?: string };

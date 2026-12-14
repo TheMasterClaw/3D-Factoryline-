@@ -16,7 +16,7 @@ Greenwood universe we queried: `0xe9195753dbf2933d6fd2f71227f900af914428dd` (las
 
 **GLB fetch.** Rigged outlaw GLBs are `https://firebasestorage.googleapis.com/...` (~8MB on one HEAD). That host sent no `Access-Control-Allow-Origin`, so the browser cannot load them in three.js. We proxy `GET /api/loar/model?entityId=` and only follow `https` URLs on `firebasestorage.googleapis.com`, capped at 20MB.
 
-**Write-back (implemented, not called).** Off unless `LOAR_WRITEBACK` is the word `true` and `LOAR_API_KEY` is set. Then `POST /v1/universes/{universeId}/submissions` with `Authorization: Bearer <LOAR_API_KEY>` and:
+**Write-back (implemented, not called).** On whenever `LOAR_API_KEY` is set; `LOAR_WRITEBACK=false` opts out. Then `POST /v1/universes/{universeId}/submissions` with `Authorization: Bearer <LOAR_API_KEY>` and:
 
 ```json
 { "kind": "model", "entityId": "<uuid>", "url": "https://…", "title": "…", "rights": "original", "notes": "…" }
