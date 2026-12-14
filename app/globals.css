@@ -370,6 +370,7 @@ h1, h2, h3 { font-family: Cinzel, serif; font-weight: 700; }
 .gcard h2 { font-family: "Public Sans", sans-serif; font-size: 18px; margin: 4px 0 0; }
 .gcard .gmeta { margin: 0; color: var(--muted); font-size: 12px; }
 .gcard .pill { align-self: flex-start; }
+.gallery-h { font-family: "Public Sans", sans-serif; font-size: 20px; margin: 24px 0 12px; }
 .gactions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 4px; }
 .gactions > * { text-align: center; padding: 11px 10px; font-size: 14px; border-radius: 10px; }
 .ghost.disabled { opacity: 0.45; cursor: default; }
