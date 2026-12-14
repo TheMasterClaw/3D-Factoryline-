@@ -6,10 +6,12 @@
     "build": "next build",
     "start": "next start",
     "check": "tsc --noEmit && node --no-warnings --experimental-strip-types scripts/check-queue.ts",
-    "bench": "node --no-warnings --experimental-strip-types scripts/bench-fit.ts"
+    "bench": "node --no-warnings --experimental-strip-types scripts/bench-fit.ts",
+    "db:migrate": "node --experimental-strip-types scripts/db-migrate.ts"
   },
   "dependencies": {
     "@factory/droid-sdk": "^0.12.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@vercel/board": "^0.80.0",
     "@vercel/sandbox": "^5.3.1",
     "next": "^15.5.29",
