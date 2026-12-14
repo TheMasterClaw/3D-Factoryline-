@@ -9,6 +9,8 @@ Next.js 15 (App Router) app that takes LOAR's Greenwood characters through Tripo
 - `npm run build`: production build. Run it when you change routes, server code, or dependencies.
 - `npm run bench`: the fit-check test set (`bench/corpus.json`) on local Blender. No credits. Results show at `/bench`. `BLENDER_OPS.md` explains how Droids use it.
 - `node --experimental-strip-types scripts/run-fit-sandbox.ts`: one live fit check in Vercel Sandbox. Needs Sandbox credentials and spends Sandbox time.
+- `node --env-file=.env.local --experimental-strip-types scripts/run-blender-job.ts greenwood wren bow` (or `task "<title>" "<brief>" [files]`): one live Blender job, a Droid driving Blender in its own sandbox. Spends Sandbox time and Factory credits.
+- `node --env-file=.env.local --experimental-strip-types scripts/run-blender-pipeline.ts "Greenwood ranger"`: the character pipeline (model → texture → rig → animate → outfit → gear + fit check), one sandbox and Droid per stage, each stage passing its GLB on. `--watch <pipeline id>` follows one that is already running. Spends Sandbox time and Factory credits per stage.
 
 ## Layout
 
@@ -17,6 +19,8 @@ Next.js 15 (App Router) app that takes LOAR's Greenwood characters through Tripo
 - `lib/factory.ts`: Factory Droid SDK calls (start a workstream, read it, send follow-ups).
 - `lib/scheduler.ts`, `lib/limits.ts`, `lib/shared-limits.ts`: concurrency caps and Tripo throttling.
 - `scripts/blender/equip.py`, `scripts/blender/fit_check.py`: Blender scripts that run inside the sandbox.
+- `lib/blender-jobs.ts`, `app/api/blender/jobs/*`, `components/BlenderJobs.tsx`: Blender jobs. Each job is one persistent Vercel Sandbox (tagged `app=factoryline-blender`) running `droid exec` detached. `scripts/blender-job/run.sh` and `status.py` run inside it; the prompt contract (`out/`, `out/renders/`, `out/result.json`) is in `buildPrompt`.
+- `lib/blender-pipeline.ts`, `app/api/blender/pipelines/*`, `components/ModelViewer.tsx`: the character pipeline. Stage definitions and briefs live in `blender-pipeline.ts`; a stage job (kind `stage`, named `<pipeline-id>-s<stage>[r<attempt>]`) starts the next stage when it passes (`result.ok` plus the stage GLB), or retries with the failure as feedback. The panel groups stages into pipelines and shows every stage's renders, result, and GLBs in an orbitable three.js viewer.
 - `public/fitcheck/`: recorded fit-check reports and contact sheets.
 - `bench/corpus.json`, `scripts/bench-fit.ts`, `public/bench/`: fit-check test set, runner, and recorded runs (`baseline.json`, `history.json`).
 

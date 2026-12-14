@@ -21,7 +21,9 @@ export default function SetupPage() {
     { name: "SANDBOX_TEAM_ID", set: flag("SANDBOX_TEAM_ID"), note: "Team id, passed as teamId." },
     { name: "SANDBOX_PROJECT_ID", set: flag("SANDBOX_PROJECT_ID"), note: "Project id, passed as projectId." },
     { name: "VERCEL_OIDC_TOKEN", set: flag("VERCEL_OIDC_TOKEN"), note: "Present on Vercel deployments. Not used as a stored app secret." },
-    { name: "GREENWOOD_SANDBOX_SNAPSHOT", set: flag("GREENWOOD_SANDBOX_SNAPSHOT"), note: "Optional snapshot id so Blender is already installed." },
+    { name: "GREENWOOD_SANDBOX_SNAPSHOT", set: flag("GREENWOOD_SANDBOX_SNAPSHOT"), note: "Snapshot id with Blender installed. Fit checks skip apt-get; Blender jobs need it (or BLENDER_JOB_SNAPSHOT)." },
+    { name: "BLENDER_JOB_SNAPSHOT", set: flag("BLENDER_JOB_SNAPSHOT"), note: "Optional snapshot for Blender jobs. Unset uses GREENWOOD_SANDBOX_SNAPSHOT." },
+    { name: "BLENDER_DROID_MODEL", set: flag("BLENDER_DROID_MODEL"), note: "Optional model id for the Droid in each Blender job." },
   ];
   const loar: Row[] = [
     { name: "LOAR_API_KEY", set: flag("LOAR_API_KEY"), note: "Only used for write-back. The public backlog read does not need it." },
