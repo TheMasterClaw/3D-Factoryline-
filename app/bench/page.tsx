@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { BenchDroidHandoff } from "@/components/BenchDroidHandoff";
+import { DROID_REPO_URL } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +61,6 @@ function when(iso: string): string {
   return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
 }
 
-const REPO = "https://github.com/EcosystemNetwork/3D-Factoryline-";
 
 /** The Droid's brief: the standing rules live in BLENDER_OPS.md; this adds what the latest run found. */
 function droidBrief(run: Run): string {
@@ -79,7 +79,7 @@ function droidBrief(run: Run): string {
   const t = run.totals;
   return [
     "You own the Blender stage of 3D Factoryline: scripts/blender/equip.py and scripts/blender/fit_check.py.",
-    `Repo: ${REPO}. Read BLENDER_OPS.md first and follow it. Do not spend Tripo, Sandbox, or Factory credits.`,
+    `Repo: ${DROID_REPO_URL}. Read BLENDER_OPS.md first and follow it. Do not spend Tripo, Sandbox, or Factory credits.`,
     "",
     `Latest fit-check test set run ${run.runId} (${run.label || "no label"}; fit_check ${run.scripts.fitCheck}; ${run.blender}):`,
     `${t.clean} clean, ${t.suspect} suspect, ${t.cases - t.passed} fail of ${t.cases}; ${t.firstTryPassed} pass on try 1.`,

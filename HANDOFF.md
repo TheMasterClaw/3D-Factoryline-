@@ -159,6 +159,10 @@ Copy `.env.example` to `.env.local` for local secrets. Never commit values.
 
 `/setup` reads these names and shows Set or Not set. It never renders the values.
 
+## Database
+
+The board snapshot (jobs, stages, statuses, fit outcomes, sandbox ids, and the last 40 log lines) is stored in Neon when `DATABASE_URL` or `POSTGRES_URL` is set. `lib/board-store.ts` reads `DATABASE_URL` first. `GET` and `PUT /api/board/state` create `factory_board` on first use. `npm run db:migrate` runs that same statement. Render images are not written to the database. With neither URL set, or if the database is unreachable, the board stays in `localStorage` (`factoryline.board.v1`). Vercel’s Neon integration should already inject one of those URLs; do not commit it. `DATABASE_URL` cannot be stored as a Grok Build app secret (the name is reserved), so this expects the Vercel project env.
+
 Paid routes call `requireOwner` (`lib/owner.ts`), which reads the Sign in with Vercel session from `lib/auth.ts`. Locally, on `next dev` with no OAuth app configured, a simulated viewer makes the routes reachable. A deploy (or `next start`) requires a real Vercel sign-in.
 
 ## 4. Current status
@@ -222,3 +226,5 @@ Screenshots:
 - Origin remote for this workspace: the private Origin draft `eericnans/tmp-d904edd8dad89102`, branch `cursor/greenwood-factory-67c5`
 
 Push new commits to `EcosystemNetwork/3D-Factoryline-` `main`. The owner mirrors that to TheMasterClaw. Do not force-push either `main`.
+
+Droid briefs (the board's Droid panel and `/bench`) point at `lib/repo.ts`: `NEXT_PUBLIC_DROID_REPO_URL`, else TheMasterClaw. The two `main` branches have diverged, so set it to the mirror only if Droids cannot push to TheMasterClaw.

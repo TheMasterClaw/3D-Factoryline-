@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { FitOutcome, QueueJob } from "@/lib/scheduler";
+import { DROID_REPO_URL } from "@/lib/repo";
 
 type Result = { sandboxId: string | null; report: unknown; reason: string };
 type Attempt = { try: number; pass: boolean; issues: string[]; gear?: { bone: string | null } };
@@ -13,7 +14,6 @@ type DroidState = { status: string; model?: string | null; messages: DroidMessag
 
 const DROIDS_KEY = "factoryline.droids.v1";
 const MAX_CONTEXT_JOBS = 60;
-const REPO = "https://github.com/EcosystemNetwork/3D-Factoryline-";
 
 const PRESETS: Array<{ label: string; text: string }> = [
   {
@@ -114,7 +114,7 @@ export function DroidBriefing({
         [
           "Context: 3D Factoryline takes LOAR's Greenwood characters through Tripo (generate, texture, rig), " +
             "then equips a bow and runs a headless Blender fit check in Vercel Sandbox; only a passing fit check ships.",
-          `Code: ${REPO} (scripts/blender/equip.py, scripts/blender/fit_check.py, lib/sandbox-fit.ts).`,
+          `Code: ${DROID_REPO_URL} (scripts/blender/equip.py, scripts/blender/fit_check.py, lib/sandbox-fit.ts).`,
         ].join("\n"),
       );
       if (picked.length) {
