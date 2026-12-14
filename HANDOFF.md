@@ -16,10 +16,10 @@ LOAR API gaps for their developers: [docs/LOAR_HANDOFF.md](docs/LOAR_HANDOFF.md)
 Sponsor pieces in the repo:
 
 - **Vercel**: Next.js app, `vercel.json` cron, `@vercel/board` task create route, `@vercel/sandbox` fit-check route.
-- **Factory**: `@factory/droid-sdk` `createWorkstream` (`POST /api/v0/sessions/workstreams`). The model id used when a workstream is started is `auto` (Factory Router). The board’s “Run all backlog” button does **not** call Factory.
+- **Factory**: `@factory/droid-sdk` `createWorkstream` (`POST /api/v0/sessions/workstreams`). The API takes no model; workstreams use the key owner's Workstream Defaults, and the panel shows the model each one reports. The returned `computerId` is saved with each Droid and passed on reads and follow-ups, because only a read from the computer reports `running` live. The board’s **Droid** panel (`components/DroidBriefing.tsx`) starts a workstream with the owner’s own brief, optionally followed by context on the picked jobs (Needs human, the selected job, all, or none). It lists started Droids, shows each one’s latest messages, and sends follow-ups. Run all does not call Factory.
 - **Tripo3D**: `lib/tripo.ts` and `POST /api/live/step`.
 
-The on-screen queue is a **demo replay**. It moves cards and enforces the concurrency numbers in the browser. It does not call Tripo, Factory, or Vercel Sandbox.
+The on-screen queue is **real**. The browser holds the queue and enforces `MAX_CONCURRENCY` and the Tripo lane. A dispatcher starts the real work when the queue moves a job onto a stage: the Tripo chain (`/api/live/step`) when a body job reaches Generate, and a Vercel Sandbox equip + fit check (`/api/sandbox/fit`) when any job reaches Equip.
 
 ## 2. Architecture
 
@@ -30,7 +30,8 @@ Next.js 15 App Router. UI state for the queue lives in the browser. LOAR reads a
 | Path | Role |
 | --- | --- |
 | `app/page.tsx` | Board. Loads the backlog and renders `FactoryBoard`. |
-| `components/FactoryBoard.tsx` | Queue UI, Sample preview panel, stage columns, “Run sample” (real) / “Demo all” (replay), sandbox log stream. |
+| `components/FactoryBoard.tsx` | Queue UI, Sample preview panel, stage columns, “Run sample” and “Run all” (both real), Tripo + sandbox dispatcher, log stream. Mounts the Droid panel. |
+| `components/DroidBriefing.tsx` | Droid panel: brief presets, job context, started-Droid list (`localStorage` `factoryline.droids.v1`), message view, follow-ups. |
 | `components/SiteHeader.tsx` | Board / Gallery / Setup nav. |
 | `components/GalleryBoard.tsx` | Gallery filters and cards. |
 | `components/CharacterStage.tsx` | three.js turntable. |
@@ -41,14 +42,16 @@ Next.js 15 App Router. UI state for the queue lives in the browser. LOAR reads a
 | `lib/scheduler.ts` | Client queue rules. `scripts/check-queue.ts` asserts the first tick, the drain, and a sample run that leaves other jobs queued. |
 | `lib/limits.ts` | Concurrency clamps. |
 | `lib/tripo.ts` | Tripo throttle and 429 backoff. |
-| `lib/factory.ts` | One workstream start. Used by `POST /api/live/workstream`. |
+| `lib/shared-limits.ts` | Redis-backed limits shared by all instances (Upstash REST, no SDK). Returns null without a store so callers fall back to memory. |
+| `lib/factory.ts` | Workstream start (`startBacklogWorkstream`), session read (`readDroidSession`), follow-up (`messageDroid`). |
 | `lib/sandbox-fit.ts` | `runFitInSandbox`: sandbox create (from `GREENWOOD_SANDBOX_SNAPSHOT` when set, else apt-installs Blender), optional `equip.py`, `fit_check.py`, snapshot. `runWrenFitInSandbox` wraps it for Wren’s stand-in GLB. |
 | `lib/loar-model.ts` | Looks up a character’s GLB on LOAR (rigged first) and downloads it, max 20MB, LOAR file store only. |
 | `app/api/sandbox/fit/route.ts` | SSE log stream. `{}` runs Wren; `{ jobId }` downloads that LOAR character, equips a bow, and fit-checks it. Requires a Sign in with Vercel session (`requireOwner`). Up to `min(MAX_CONCURRENCY, 10)` runs per server instance. |
 | `scripts/run-fit-sandbox.ts` | Same path from the terminal: `node --env-file=.env.local --experimental-strip-types scripts/run-fit-sandbox.ts [entityId]`. Writes `fit-runs/*.json` (gitignored). |
 | `app/api/live/step/route.ts` | One Tripo phase: `generate`, `texture`, `rig`, or `poll`. Identity required. 24 calls/minute cap. |
-| `app/api/live/workstream/route.ts` | Starts one Factory workstream. Identity required. |
-| `app/api/board/route.ts` | Creates up to `MAX_CONCURRENCY` Vercel Board tasks on channel `greenwood`. Identity required. Not called by the board button. |
+| `app/api/live/workstream/route.ts` | `POST { title?, brief }` starts one Factory workstream with that brief (max 12,000 characters; empty brief answers 400). Owner only. |
+| `app/api/live/droid/[sessionId]/route.ts` | `GET ?computerId=` a workstream’s status, model, and latest text messages; `POST { text, computerId? }` sends it a follow-up. Without `computerId` it reads the stored session, which may not show `running`. Owner only. |
+| `app/api/board/route.ts` | Creates up to `MAX_CONCURRENCY` Vercel Board tasks on channel `greenwood`. Identity required. Called by **Send to Vercel Board** in the toolbar. |
 | `app/api/loar/writeback/route.ts` | `POST /v1/universes/:id/submissions` only when write-back is on. |
 | `app/api/loar/model/route.ts` | Proxies a LOAR GLB from `firebasestorage.googleapis.com` (max 20MB). |
 | `app/api/cron/tick/route.ts` | Daily cron. Returns limits. Does not start jobs. |
@@ -64,11 +67,13 @@ Next.js 15 App Router. UI state for the queue lives in the browser. LOAR reads a
 1. `getBacklog()` calls `GET https://api.loar.fun/trpc/entities.list` (public). A person is a job if they lack a model, a rig, or equipment. Missing model also counts as missing texture.
 2. Jobs that include `model` use stages `generate → texture → rig → equip → fit → ship`. Jobs that already have a model start at `equip`.
 3. The **Sample preview** panel shows which characters `pickSample` will take before anything runs: Wren first, then the rest in proportion to the backlog (need a body vs gear only, at least one of each), spread across the list so roles vary. `SAMPLE` is capped at 10 (the Hobby sandbox cap).
-   **Run sample** is the real run. It ticks only the sampled jobs and starts a Vercel Sandbox for each one that has a rigged LOAR model (see 5). When it drains, the panel shows each character’s result, main issue, sandbox id, and the final front / side / back renders.
-   **Demo all N** is the demo: it replays the whole backlog with `tickQueue` on a 420ms timer and starts no sandbox. Sampled characters keep their real result. If no sample has finished yet, it asks for confirmation first.
-4. The featured job is Wren Ashby. Her pass/fail comes from `public/fitcheck/wren/report.json`. That file has `"pass": true` (the bow fails in her hand, then passes on a back carry), so she ships. Her page shows `public/fitcheck/wren/equipped-pass.glb`.
-5. Run sample starts a real sandbox for every sampled job that already has a rigged LOAR model (no `model` or `rig` gap), at most `min(MAX_CONCURRENCY, 10)` at once. The LOAR download and sandbox creation retry transient failures; creation uses `Sandbox.getOrCreate` by name, so a retry after a lost response reuses the sandbox instead of failing. Those cards wait at Fit check for the real result: pass ships, fail or error goes to **Needs human**, and the card shows the sandbox id. Stop aborts runs that have not started; ones already running finish on the server.
-   Every other job that reaches Fit Check becomes `replayed` (“Demo timing only. Not fit-checked, not shipped.”).
+   **Run sample** and **Run all N** are both real runs; Run all asks for confirmation first. Each job's body comes from one of three places (`bodySource`):
+   - `loar`: the character already has a rigged LOAR model (101 of 107). The sandbox downloads it, equips a bow, and fit-checks it.
+   - `standin`: Wren Ashby uses the CC0 stand-in GLB. Her Tripo stages are marked done at the start; the sandbox fit-checks the stand-in.
+   - `tripo`: the other 5 lore leads and typed prompts. Tripo runs generate → texture → rig (prompt built from the LOAR name, body type, and description), polling every 5s. Each stage is marked done only when Tripo reports `success`. The finished `animate_rig` task id goes to `/api/sandbox/fit` as `{ tripoTaskId, name }`; the server re-reads that task from Tripo and downloads `output.model_url`. Without `TRIPO_API_KEY` these jobs go straight to **Needs human**.
+4. `tickQueue` takes `real` progress per job: a real job never passes a Tripo stage before Tripo finishes it, a Tripo error sends it to Needs human, and at Fit check it waits for its sandbox result instead of replaying. Without `real`, `tickQueue` behaves as before (the queue check relies on that).
+5. Sandbox fit checks run at most `min(MAX_CONCURRENCY, 10)` at once. When the server's slots are full it answers 429 and the browser waits and retries. The LOAR download and sandbox creation retry transient failures; creation uses `Sandbox.getOrCreate` by name. Pass ships, fail or error goes to **Needs human**, and the card shows the sandbox id. Stop aborts work that has not started; sandboxes already running finish on the server.
+   The board is saved in `localStorage` (`factoryline.board.v2`) and resumes after a refresh. A sandbox or Tripo chain that was in flight during the refresh is marked Needs human rather than re-run, so credits are not spent twice.
 6. A separate button, **Run fit check in Vercel Sandbox**, `POST`s `/api/sandbox/fit` and appends SSE log lines. Only a returned sandbox session id changes that card’s backend label.
 
 ### Queue numbers
@@ -78,8 +83,9 @@ From `lib/limits.ts` and `lib/tripo.ts`:
 - `MAX_CONCURRENCY` default **10**, clamped 1–10000. The UI copy treats 10 as the Hobby sandbox cap and 10000 as Pro.
 - `TRIPO_MAX_CONCURRENT` default **2**, clamped 1–8. Generate, texture, and rig count as Tripo stages. Equip does not, so gear-only jobs can fill the other slots.
 - `TRIPO_MIN_INTERVAL_MS` default **1100**. Starts are spaced at least that far apart.
+- **Shared across instances when Redis is set.** With `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or Vercel's `KV_REST_API_URL` + `KV_REST_API_TOKEN`), `lib/shared-limits.ts` keeps the sandbox cap, the Tripo slots and start spacing, and the 24/minute Tripo budget in Redis (atomic Lua scripts; slots are leases that expire, so a killed function frees its slot). Without them, or if Redis cannot be reached, each limit falls back to per-instance memory as before.
 - Tripo HTTP 429 waits on `Retry-After` or doubles from 2s up to 30s, for at most 5 attempts.
-- The demo scheduler copies those caps. It does not send Tripo requests. Holding for a Tripo slot is a status (`holding` / “Tripo wait”) inside `tickQueue`.
+- The browser scheduler copies those caps, so at most `TRIPO_MAX_CONCURRENT` jobs run a Tripo chain at once. Only task creation counts against `/api/live/step`'s 24-a-minute budget; polls do not. Holding for a Tripo slot is a status (`holding` / “Tripo wait”) inside `tickQueue`.
 
 `scripts/check-queue.ts` checks a 6-cast + 20-gear fixture: first tick is 10 running, 2 of them on a Tripo stage, and a failed featured fit check does not ship.
 
@@ -98,9 +104,9 @@ Auto-fix, at most two tries: (1) move the bow to a back carry on `spine_03` / `S
 
 Local results (Blender 5.2): Wren and LOAR Outlaws #100, #026, #079 all fail in the hand on try 1 and pass on try 2 with zero overlap in every pose and a 0.3–2cm gap to the back. The character page shows six checks (now including "Rests against the body").
 
-### Demo replay
+### Typed prompts
 
-“Run all backlog” is the replay. The log says so. Typed “New Character” only inserts another queued card with all four gaps. It does not call Tripo.
+“+ New Character” inserts a queued card with all four gaps. In a real run Tripo builds its body from the typed text.
 
 ## 3. Setup
 
@@ -124,6 +130,7 @@ Copy `.env.example` to `.env.local` for local secrets. Never commit values.
 | `TRIPO_API_KEY` | Bearer token for `https://openapi.tripo3d.ai/v3`. | Tripo API keys. |
 | `TRIPO_MAX_CONCURRENT` | Parallel Tripo calls. Default 2. | This repo. |
 | `TRIPO_MIN_INTERVAL_MS` | Minimum gap between Tripo starts. Default 1100. | This repo. |
+| `TRIPO_MODEL_HOSTS` | Optional comma-separated extra hosts a Tripo model file may be downloaded from. `*.tripo3d.com` and `*.tripo3d.ai` are always allowed. Redirects are refused. | Only if a fit run fails with "Tripo model host … is not allowed". |
 | `FACTORY_API_KEY` | Bearer key for `createWorkstream`. | Factory account settings. |
 | `FACTORY_ENVIRONMENT_ID` | Workstream target `kind: "environment"`. | Factory environments list. |
 | `FACTORY_COMPUTER_ID` | Workstream target `kind: "computer"` if you do not set an environment. | Factory computers list. |
@@ -132,6 +139,8 @@ Copy `.env.example` to `.env.local` for local secrets. Never commit values.
 | `LOAR_API_BASE_URL` | API origin. Unset code uses `https://api.loar.fun`. | Your LOAR server, if it is not the public one. |
 | `LOAR_WRITEBACK` | Must be the exact word `true` or write-back stays off. | You set this. |
 | `MAX_CONCURRENCY` | Job slots. Default 10. | This repo. |
+| `NEXT_PUBLIC_VERCEL_APP_CLIENT_ID`, `VERCEL_APP_CLIENT_SECRET` | Sign in with Vercel OAuth app that gates paid routes. | Team Settings → Apps; callback `https://<host>/api/auth/callback`, scopes `openid email profile`. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | Optional. Makes the sandbox cap and Tripo limits hold across all function instances. | Upstash console, or Vercel Marketplace → Upstash (sets the `KV_` names). |
 | `CRON_SECRET` | If set, `GET /api/cron/tick` requires `Authorization: Bearer` that value. | You generate it. Vercel Cron can send it. |
 
 `/setup` reads these names and shows Set or Not set. It never renders the values.
@@ -150,13 +159,15 @@ Verified:
 - `scripts/check-queue.ts` passes.
 - Board loads the live LOAR list (107 people: 6 need a body, 101 need gear) and “Run all backlog” shows **Running 10 / queued …** with Tripo at 2/2.
 - Wren’s fit-check page matches `public/fitcheck/wren/report.json`. That Blender run was on the **build host**, not in Vercel Sandbox.
-- Gallery and setup render. Setup showed **0 of 4 connected** on this machine.
+- Gallery and setup render.
+- Real Vercel Sandbox runs from the board (13 Dec 2026, snapshot `snap_ygjUIL6PCKvRn8fIO3LHFSOBFAok`): Wren's stand-in passes on try 2 (bow moved to a back carry on `spine_03`) and ships; Outlaws #001 and #052 pass on try 2. Each run takes 20–35s.
+- A Factory workstream started with the configured key and environment.
 - Screenshots in `docs/screenshots/` are from that local production server.
 
 Not done:
 
-- **No Vercel Sandbox run.** No token trio and no OIDC token were present, so every card stays **local**. There is no sandbox id and no snapshot id.
-- Factory workstream, Tripo live step, and Board task create are implemented and untested against live keys.
+- **Tripo is untested against a live key.** `TRIPO_API_KEY` is empty in `.env.local`. The calls follow the v3 docs (`/generation/text-to-model`, `/models/texture`, `/animations/rig`, `/tasks/{id}` with `output.model_url`).
+- Board task create is untested (`BOARD_TOKEN` empty). `LOAR_API_KEY` is set locally; write-back stays off until `LOAR_WRITEBACK=true`.
 - LOAR write-back is off. It has not been called.
 - The app has **not been published**. There is no live URL.
 - `cursor[bot]` could push `EcosystemNetwork/3D-Factoryline-` and got **403** on `TheMasterClaw/3D-Factoryline-`.
@@ -201,3 +212,5 @@ Screenshots:
 - Origin remote for this workspace: the private Origin draft `eericnans/tmp-d904edd8dad89102`, branch `cursor/greenwood-factory-67c5`
 
 Push new commits to `EcosystemNetwork/3D-Factoryline-` `main`. The owner mirrors that to TheMasterClaw. Do not force-push either `main`.
+
+Droid briefs (the board's Droid panel and `/bench`) point at `lib/repo.ts`: `NEXT_PUBLIC_DROID_REPO_URL`, else TheMasterClaw. The two `main` branches have diverged, so set it to the mirror only if Droids cannot push to TheMasterClaw.

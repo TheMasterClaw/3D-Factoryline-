@@ -5,6 +5,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "check": "tsc --noEmit && node --no-warnings --experimental-strip-types scripts/check-queue.ts",
+    "bench": "node --no-warnings --experimental-strip-types scripts/bench-fit.ts",
     "db:migrate": "node --experimental-strip-types scripts/db-migrate.ts"
   },
   "dependencies": {

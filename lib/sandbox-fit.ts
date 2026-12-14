@@ -33,7 +33,8 @@ export function sandboxCredentials(): Creds | undefined {
 
 export function sandboxAuth(): SandboxAuth {
   if (sandboxCredentials()) return "token";
-  if (process.env.VERCEL_OIDC_TOKEN) return "oidc";
+  // On a Vercel deploy the OIDC token arrives per request (x-vercel-oidc-token), not as an env var.
+  if (process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL) return "oidc";
   return "missing";
 }
 
@@ -122,6 +123,14 @@ export async function runFitInSandbox(job: FitJob, onLine: (line: string) => voi
 
   const { Sandbox } = await import("@vercel/sandbox");
   const snapshotId = process.env.GREENWOOD_SANDBOX_SNAPSHOT?.trim() || learnedSnapshot || undefined;
+  if (!snapshotId && process.env.VERCEL) {
+    // apt-get blender plus the fit check runs past the function's maxDuration (300s on Hobby).
+    const line =
+      "GREENWOOD_SANDBOX_SNAPSHOT is not set on this deploy, and installing Blender here would outrun the function time limit. " +
+      "Run `node --env-file=.env.local --experimental-strip-types scripts/run-fit-sandbox.ts` once, then set the snapshot id it prints.";
+    onLine(line);
+    return fail(line);
+  }
   const name = `gf-${slug(job.name)}-${Date.now().toString(36)}`;
   const sink = lineSink((line) => onLine(scrub(line, creds?.token)));
   let sandbox: InstanceType<typeof Sandbox> | undefined;

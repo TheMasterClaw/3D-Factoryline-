@@ -1,0 +1,496 @@
+{
+  "runId": "20261213-234524",
+  "at": "2026-12-13T23:45:24.139Z",
+  "label": "Baseline: fit_check.py as of bf28515",
+  "git": {
+    "sha": "bf28515",
+    "dirty": true
+  },
+  "blender": "Blender 5.2.1 LTS",
+  "scripts": {
+    "fitCheck": "b188c8c2f5",
+    "equip": "e771c98008"
+  },
+  "totals": {
+    "cases": 5,
+    "passed": 5,
+    "clean": 2,
+    "suspect": 3,
+    "firstTryPassed": 0,
+    "finalOverlap": 0,
+    "meanSeconds": 17.7
+  },
+  "cases": [
+    {
+      "id": "wren-recorded",
+      "label": "Wren Ashby (recorded bow)",
+      "rig": "UE (CHAR_ARM)",
+      "gear": "bow",
+      "pass": true,
+      "tries": 2,
+      "firstTryOverlap": 124,
+      "finalOverlap": 0,
+      "finalGapM": 0.017,
+      "finalBone": "spine_03",
+      "finalIssues": [],
+      "fixes": [
+        "moved the bow to a back carry on spine_03 (0.06m off the back, tilt 20°, idle 0 / arms 0 / walk 0)"
+      ],
+      "attempts": [
+        {
+          "try": 1,
+          "pass": false,
+          "issues": [
+            "Idle pose: bow intersects the body (124 triangle pairs, BVH overlap).",
+            "Bow is parented to the hand but its mesh passes through the torso. Orientation is wrong.",
+            "Arms-up pose: overlap grows to 124 triangle pairs.",
+            "Walk frame (Jog_Fwd_Loop): overlap is 122 triangle pairs."
+          ],
+          "poses": {
+            "idle": 124,
+            "armsUp": 124,
+            "walk": 122
+          },
+          "gear": {
+            "bone": "hand_r",
+            "longestM": 1.136,
+            "upDot": 0.985,
+            "center": [
+              -0.746,
+              0.045,
+              1.475
+            ],
+            "bodyHeightM": 1.875,
+            "gapM": 0
+          },
+          "fixesApplied": [],
+          "renders": {
+            "front": "try1-front.png",
+            "side": "try1-side.png",
+            "back": "try1-back.png"
+          }
+        },
+        {
+          "try": 2,
+          "pass": true,
+          "issues": [],
+          "poses": {
+            "idle": 0,
+            "armsUp": 0,
+            "walk": 0
+          },
+          "gear": {
+            "bone": "spine_03",
+            "longestM": 1.213,
+            "upDot": 0.94,
+            "center": [
+              0,
+              0.189,
+              1.311
+            ],
+            "bodyHeightM": 1.875,
+            "gapM": 0.017
+          },
+          "fixesApplied": [
+            "moved the bow to a back carry on spine_03 (0.06m off the back, tilt 20°, idle 0 / arms 0 / walk 0)"
+          ],
+          "renders": {
+            "front": "try2-front.png",
+            "side": "try2-side.png",
+            "back": "try2-back.png"
+          }
+        }
+      ],
+      "coverage": {
+        "try1-back.png": 0.0736,
+        "try1-front.png": 0.0727,
+        "try1-side.png": 0.0428,
+        "try2-back.png": 0.0727,
+        "try2-front.png": 0.0713,
+        "try2-side.png": 0.0447
+      },
+      "flags": [],
+      "status": "clean",
+      "seconds": 14.4
+    },
+    {
+      "id": "ranger-bow",
+      "label": "Ranger + fresh bow",
+      "rig": "UE (CHAR_ARM)",
+      "gear": "bow",
+      "pass": true,
+      "tries": 2,
+      "firstTryOverlap": 124,
+      "finalOverlap": 0,
+      "finalGapM": 0.017,
+      "finalBone": "spine_03",
+      "finalIssues": [],
+      "fixes": [
+        "moved the bow to a back carry on spine_03 (0.06m off the back, tilt 20°, idle 0 / arms 0 / walk 0)"
+      ],
+      "attempts": [
+        {
+          "try": 1,
+          "pass": false,
+          "issues": [
+            "Idle pose: bow intersects the body (124 triangle pairs, BVH overlap).",
+            "Bow is parented to the hand but its mesh passes through the torso. Orientation is wrong.",
+            "Arms-up pose: overlap grows to 124 triangle pairs.",
+            "Walk frame (Jog_Fwd_Loop): overlap is 123 triangle pairs."
+          ],
+          "poses": {
+            "idle": 124,
+            "armsUp": 124,
+            "walk": 123
+          },
+          "gear": {
+            "bone": "hand_r",
+            "longestM": 1.121,
+            "upDot": 0.985,
+            "center": [
+              -0.746,
+              0.045,
+              1.475
+            ],
+            "bodyHeightM": 1.875,
+            "gapM": 0.001
+          },
+          "fixesApplied": [],
+          "renders": {
+            "front": "try1-front.png",
+            "side": "try1-side.png",
+            "back": "try1-back.png"
+          }
+        },
+        {
+          "try": 2,
+          "pass": true,
+          "issues": [],
+          "poses": {
+            "idle": 0,
+            "armsUp": 0,
+            "walk": 0
+          },
+          "gear": {
+            "bone": "spine_03",
+            "longestM": 1.213,
+            "upDot": 0.94,
+            "center": [
+              0,
+              0.189,
+              1.311
+            ],
+            "bodyHeightM": 1.875,
+            "gapM": 0.017
+          },
+          "fixesApplied": [
+            "moved the bow to a back carry on spine_03 (0.06m off the back, tilt 20°, idle 0 / arms 0 / walk 0)"
+          ],
+          "renders": {
+            "front": "try2-front.png",
+            "side": "try2-side.png",
+            "back": "try2-back.png"
+          }
+        }
+      ],
+      "coverage": {
+        "try1-back.png": 0.0735,
+        "try1-front.png": 0.0727,
+        "try1-side.png": 0.0428,
+        "try2-back.png": 0.0727,
+        "try2-front.png": 0.0713,
+        "try2-side.png": 0.0447
+      },
+      "flags": [],
+      "status": "clean",
+      "seconds": 26
+    },
+    {
+      "id": "ranger-sword",
+      "label": "Ranger + sword",
+      "rig": "UE (CHAR_ARM)",
+      "gear": "sword",
+      "pass": true,
+      "tries": 2,
+      "firstTryOverlap": 916,
+      "finalOverlap": 0,
+      "finalGapM": 0.039,
+      "finalBone": "spine_03",
+      "finalIssues": [],
+      "fixes": [
+        "moved the bow to a back carry on spine_03 (0.09m off the back, tilt -20°, idle 0 / arms 0 / walk 0)"
+      ],
+      "attempts": [
+        {
+          "try": 1,
+          "pass": false,
+          "issues": [
+            "Idle pose: bow intersects the body (785 triangle pairs, BVH overlap).",
+            "Bow is parented to the hand but its mesh passes through the torso. Orientation is wrong.",
+            "Arms-up pose: overlap grows to 916 triangle pairs.",
+            "Walk frame (Jog_Fwd_Loop): overlap is 665 triangle pairs."
+          ],
+          "poses": {
+            "idle": 785,
+            "armsUp": 916,
+            "walk": 665
+          },
+          "gear": {
+            "bone": "hand_r",
+            "longestM": 0.95,
+            "upDot": 0.342,
+            "center": [
+              -0.441,
+              0.047,
+              1.581
+            ],
+            "bodyHeightM": 1.875,
+            "gapM": 0
+          },
+          "fixesApplied": [],
+          "renders": {
+            "front": "try1-front.png",
+            "side": "try1-side.png",
+            "back": "try1-back.png"
+          }
+        },
+        {
+          "try": 2,
+          "pass": true,
+          "issues": [],
+          "poses": {
+            "idle": 0,
+            "armsUp": 0,
+            "walk": 0
+          },
+          "gear": {
+            "bone": "spine_03",
+            "longestM": 1.163,
+            "upDot": 0.94,
+            "center": [
+              0.154,
+              0.228,
+              1.733
+            ],
+            "bodyHeightM": 1.875,
+            "gapM": 0.039
+          },
+          "fixesApplied": [
+            "moved the bow to a back carry on spine_03 (0.09m off the back, tilt -20°, idle 0 / arms 0 / walk 0)"
+          ],
+          "renders": {
+            "front": "try2-front.png",
+            "side": "try2-side.png",
+            "back": "try2-back.png"
+          }
+        }
+      ],
+      "coverage": {
+        "try1-back.png": 0.0705,
+        "try1-front.png": 0.0697,
+        "try1-side.png": 0.0428,
+        "try2-back.png": 0.0705,
+        "try2-front.png": 0.0697,
+        "try2-side.png": 0.0428
+      },
+      "flags": [
+        "Report calls the sword a bow: the rules and the back-carry fix are bow-specific."
+      ],
+      "status": "suspect",
+      "seconds": 26.6
+    },
+    {
+      "id": "knight-bow",
+      "label": "Knight + bow",
+      "rig": "Quaternius (HumanArmature)",
+      "gear": "bow",
+      "pass": true,
+      "tries": 2,
+      "firstTryOverlap": 49,
+      "finalOverlap": 0,
+      "finalGapM": 0.054,
+      "finalBone": "Torso",
+      "finalIssues": [],
+      "fixes": [
+        "moved the bow to a back carry on Torso (0.08m off the back, tilt 20°, idle 0 / arms 0 / walk 0)"
+      ],
+      "attempts": [
+        {
+          "try": 1,
+          "pass": false,
+          "issues": [
+            "Idle pose: bow intersects the body (42 triangle pairs, BVH overlap).",
+            "Bow is parented to the hand but its mesh passes through the torso. Orientation is wrong.",
+            "Arms-up pose: overlap grows to 42 triangle pairs.",
+            "Walk frame (HumanArmature|HumanArmature|Walking): overlap is 49 triangle pairs."
+          ],
+          "poses": {
+            "idle": 42,
+            "armsUp": 42,
+            "walk": 49
+          },
+          "gear": {
+            "bone": "Palm.R",
+            "longestM": 3.451,
+            "upDot": 0.187,
+            "center": [
+              -2.777,
+              0.25,
+              3.718
+            ],
+            "bodyHeightM": 5.599,
+            "gapM": 0.001
+          },
+          "fixesApplied": [],
+          "renders": {
+            "front": "try1-front.png",
+            "side": "try1-side.png",
+            "back": "try1-back.png"
+          }
+        },
+        {
+          "try": 2,
+          "pass": true,
+          "issues": [],
+          "poses": {
+            "idle": 0,
+            "armsUp": 0,
+            "walk": 0
+          },
+          "gear": {
+            "bone": "Torso",
+            "longestM": 3.599,
+            "upDot": 0.94,
+            "center": [
+              -0.001,
+              0.658,
+              3.115
+            ],
+            "bodyHeightM": 5.599,
+            "gapM": 0.054
+          },
+          "fixesApplied": [
+            "moved the bow to a back carry on Torso (0.08m off the back, tilt 20°, idle 0 / arms 0 / walk 0)"
+          ],
+          "renders": {
+            "front": "try2-front.png",
+            "side": "try2-side.png",
+            "back": "try2-back.png"
+          }
+        }
+      ],
+      "coverage": {
+        "try1-back.png": 0.0022,
+        "try1-front.png": 0.0005,
+        "try1-side.png": 0.0022,
+        "try2-back.png": 0.0038,
+        "try2-front.png": 0.003,
+        "try2-side.png": 0.0026
+      },
+      "flags": [
+        "Blank contact sheet: try2-back.png 0.4%, try2-front.png 0.3%, try2-side.png 0.3% visible. The character did not render, so a reviewer cannot see the fit.",
+        "Body measures 5.599 m tall. Sizing rules are ratios of height, so a unit-scale mistake goes unnoticed."
+      ],
+      "status": "suspect",
+      "seconds": 11.5
+    },
+    {
+      "id": "knight-sword",
+      "label": "Knight + sword",
+      "rig": "Quaternius (HumanArmature)",
+      "gear": "sword",
+      "pass": true,
+      "tries": 2,
+      "firstTryOverlap": 32,
+      "finalOverlap": 0,
+      "finalGapM": 0.089,
+      "finalBone": "Torso",
+      "finalIssues": [],
+      "fixes": [
+        "moved the bow to a back carry on Torso (0.17m off the back, tilt 20°, idle 0 / arms 0 / walk 0)"
+      ],
+      "attempts": [
+        {
+          "try": 1,
+          "pass": false,
+          "issues": [
+            "Idle pose: bow intersects the body (32 triangle pairs, BVH overlap).",
+            "Gear length is 0.942m on a 5.60m body (0.17x); expected a bow between 0.35x and 0.8x the body height.",
+            "Bow is parented to the hand but its mesh passes through the torso. Orientation is wrong.",
+            "Arms-up pose: overlap grows to 32 triangle pairs.",
+            "Walk frame (HumanArmature|HumanArmature|Walking): overlap is 32 triangle pairs."
+          ],
+          "poses": {
+            "idle": 32,
+            "armsUp": 32,
+            "walk": 32
+          },
+          "gear": {
+            "bone": "Palm.R",
+            "longestM": 0.942,
+            "upDot": 0.005,
+            "center": [
+              -2.477,
+              0.369,
+              3.718
+            ],
+            "bodyHeightM": 5.599,
+            "gapM": 0.059
+          },
+          "fixesApplied": [],
+          "renders": {
+            "front": "try1-front.png",
+            "side": "try1-side.png",
+            "back": "try1-back.png"
+          }
+        },
+        {
+          "try": 2,
+          "pass": true,
+          "issues": [],
+          "poses": {
+            "idle": 0,
+            "armsUp": 0,
+            "walk": 0
+          },
+          "gear": {
+            "bone": "Torso",
+            "longestM": 3.502,
+            "upDot": 0.94,
+            "center": [
+              -0.464,
+              0.746,
+              4.387
+            ],
+            "bodyHeightM": 5.599,
+            "gapM": 0.089
+          },
+          "fixesApplied": [
+            "moved the bow to a back carry on Torso (0.17m off the back, tilt 20°, idle 0 / arms 0 / walk 0)"
+          ],
+          "renders": {
+            "front": "try2-front.png",
+            "side": "try2-side.png",
+            "back": "try2-back.png"
+          }
+        }
+      ],
+      "coverage": {
+        "try1-back.png": 0,
+        "try1-front.png": 0,
+        "try1-side.png": 0,
+        "try2-back.png": 0,
+        "try2-front.png": 0,
+        "try2-side.png": 0
+      },
+      "flags": [
+        "Blank contact sheet: try2-back.png 0.0%, try2-front.png 0.0%, try2-side.png 0.0% visible. The character did not render, so a reviewer cannot see the fit.",
+        "Body measures 5.599 m tall. Sizing rules are ratios of height, so a unit-scale mistake goes unnoticed.",
+        "Auto-fix resized the sword from 0.942 m to 3.502 m (×3.7).",
+        "Report calls the sword a bow: the rules and the back-carry fix are bow-specific."
+      ],
+      "status": "suspect",
+      "seconds": 9.8
+    }
+  ]
+}

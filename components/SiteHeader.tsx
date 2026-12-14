@@ -7,6 +7,7 @@ import { AuthButton } from "./AuthButton";
 const LINKS = [
   { href: "/", label: "Board" },
   { href: "/gallery", label: "Gallery" },
+  { href: "/bench", label: "Fit bench" },
   { href: "/setup", label: "Setup" },
 ];
 

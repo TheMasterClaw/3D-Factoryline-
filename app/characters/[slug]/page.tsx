@@ -27,7 +27,7 @@ export default async function CharacterPage({ params }: { params: Promise<{ slug
   if (!job) notFound();
   return (
     <main className="page">
-      <p className="kicker"><Link href="/">Board</Link></p>
+      <p className="back"><Link href="/">← Board</Link></p>
       <h1>{job.name}</h1>
       <p>{job.bodyType ?? "Lore cast"} · {job.gaps.join(" · ")}</p>
       <p style={{ color: "rgba(244,241,232,0.7)" }}>{job.description}</p>
@@ -69,9 +69,9 @@ async function WrenPage() {
   const passed = checks.filter((check) => check.pass).length;
   return (
     <main className="page">
+      <p className="back"><Link href="/">← Board</Link></p>
       <p className="kicker">Stage {report.pass ? "6" : "5"} of 6 · Automated QA gate</p>
-      <p><Link href="/">← Board</Link></p>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "center" }}>
+      <div className="title-row">
         <h1>Wren Ashby <span className={report.pass ? "pill ok" : "pill human"}>{report.pass ? "Passed" : "Needs human"}</span></h1>
         <p className="backend">local · recorded Blender fit check. Not a Vercel Sandbox id.</p>
       </div>
@@ -94,7 +94,7 @@ async function WrenPage() {
           ) : null}
         </div>
         <aside className="setup-card">
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <div className="card-h">
             <h2>Fit Check</h2>
             <span className="pill">{passed}/{checks.length} passed</span>
           </div>

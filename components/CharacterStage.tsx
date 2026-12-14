@@ -14,9 +14,10 @@ export function CharacterStage({ src, label }: { src: string; label: string }) {
     scene.fog = new THREE.Fog(0x07110c, 6, 14);
     const camera = new THREE.PerspectiveCamera(32, element.clientWidth / element.clientHeight, 0.1, 40);
     camera.position.set(1.6, 1.35, 3.1);
+    camera.lookAt(0, 0.85, 0);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(element.clientWidth, element.clientHeight);
+    renderer.setSize(element.clientWidth, element.clientHeight, false);
     element.appendChild(renderer.domElement);
     scene.add(new THREE.AmbientLight(0xc8d5bf, 1.1));
     const key = new THREE.DirectionalLight(0xffe1a8, 2.2);
@@ -36,10 +37,11 @@ export function CharacterStage({ src, label }: { src: string; label: string }) {
       const box = new THREE.Box3().setFromObject(gltf.scene);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
-      gltf.scene.position.sub(center);
-      gltf.scene.position.y += size.y / 2;
+      // Scale first, then offset by the scaled centre so the model sits on the origin, feet on the ground.
       const scale = 1.7 / Math.max(size.y, 0.01);
       gltf.scene.scale.setScalar(scale);
+      gltf.scene.position.copy(center).multiplyScalar(-scale);
+      gltf.scene.position.y += (size.y * scale) / 2;
       group.add(gltf.scene);
       if (gltf.animations.length) {
         mixer = new THREE.AnimationMixer(gltf.scene);
@@ -61,7 +63,7 @@ export function CharacterStage({ src, label }: { src: string; label: string }) {
       if (!element) return;
       camera.aspect = element.clientWidth / element.clientHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(element.clientWidth, element.clientHeight);
+      renderer.setSize(element.clientWidth, element.clientHeight, false);
     };
     window.addEventListener("resize", onResize);
     return () => {

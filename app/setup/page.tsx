@@ -11,7 +11,7 @@ function flag(name: string): boolean {
 export default function SetupPage() {
   const tripo: Row[] = [{ name: "TRIPO_API_KEY", set: flag("TRIPO_API_KEY"), note: "Tripo text-to-model, texture, and rig." }];
   const factory: Row[] = [
-    { name: "FACTORY_API_KEY", set: flag("FACTORY_API_KEY"), note: "Factory workstreams. Model id auto." },
+    { name: "FACTORY_API_KEY", set: flag("FACTORY_API_KEY"), note: "Factory workstreams. The model comes from Workstream Defaults in Factory settings." },
     { name: "FACTORY_ENVIRONMENT_ID", set: flag("FACTORY_ENVIRONMENT_ID"), note: "Environment the workstream boots." },
     { name: "FACTORY_COMPUTER_ID", set: flag("FACTORY_COMPUTER_ID"), note: "Existing computer, if you are not using an environment." },
   ];
@@ -30,7 +30,7 @@ export default function SetupPage() {
   ];
   const groups = [
     { title: "Tripo3D", body: "Generates and textures 3D models", rows: tripo, on: tripo.every((row) => row.set) },
-    { title: "Factory", body: "Droids run each stage", rows: factory, on: flag("FACTORY_API_KEY") },
+    { title: "Factory", body: "Droid workstreams take briefs from the board", rows: factory, on: flag("FACTORY_API_KEY") },
     { title: "Vercel Sandbox", body: "Runs headless Blender for Equip and Fit Check", rows: sandbox, on: sandboxSet },
     { title: "LOAR API", body: "Public backlog works without a key. The key is write-back only.", rows: loar, on: flag("LOAR_API_KEY") },
   ];
@@ -44,11 +44,11 @@ export default function SetupPage() {
         </h1>
         <span className="pill">{connected} / {groups.length} connected</span>
       </div>
-      <p>Key names only. Values are never shown.</p>
+      <p className="lede">Key names only. Values are never shown.</p>
       <section className="setup-grid">
         {groups.map((group) => (
           <article key={group.title} className="setup-card">
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+            <div className="card-h">
               <h2>{group.title}</h2>
               <span className={group.on ? "pill ok" : "pill human"}>{group.on ? "Connected" : "Not connected"}</span>
             </div>
@@ -56,7 +56,7 @@ export default function SetupPage() {
             {group.rows.map((row) => (
               <div key={row.name}>
                 <div className="keyname">{row.name}</div>
-                <p className="mono" style={{ marginTop: 0 }}>{row.set ? "Set" : "Not set"} · {row.note}</p>
+                <p className="keynote"><span className={row.set ? "dot on" : "dot"} aria-hidden="true" />{row.set ? "Set" : "Not set"} · {row.note}</p>
               </div>
             ))}
             {group.title === "Vercel Sandbox" && !group.on ? (

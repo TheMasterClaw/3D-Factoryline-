@@ -1,0 +1,67 @@
+[
+  {
+    "runId": "20261213-234745",
+    "at": "2026-12-13T23:47:45.320Z",
+    "label": "Re-run, no script changes",
+    "git": {
+      "sha": "4170117",
+      "dirty": true
+    },
+    "blender": "Blender 5.2.1 LTS",
+    "scripts": {
+      "fitCheck": "b188c8c2f5",
+      "equip": "e771c98008"
+    },
+    "totals": {
+      "cases": 5,
+      "passed": 5,
+      "clean": 2,
+      "suspect": 3,
+      "firstTryPassed": 0,
+      "finalOverlap": 0,
+      "meanSeconds": 15.3
+    },
+    "vsBaseline": {
+      "baselineRunId": "20261213-234524",
+      "regressions": [],
+      "improvements": []
+    },
+    "caseIds": [
+      "wren-recorded",
+      "ranger-bow",
+      "ranger-sword",
+      "knight-bow",
+      "knight-sword"
+    ]
+  },
+  {
+    "runId": "20261213-234524",
+    "at": "2026-12-13T23:45:24.139Z",
+    "label": "Baseline: fit_check.py as of bf28515",
+    "git": {
+      "sha": "bf28515",
+      "dirty": true
+    },
+    "blender": "Blender 5.2.1 LTS",
+    "scripts": {
+      "fitCheck": "b188c8c2f5",
+      "equip": "e771c98008"
+    },
+    "totals": {
+      "cases": 5,
+      "passed": 5,
+      "clean": 2,
+      "suspect": 3,
+      "firstTryPassed": 0,
+      "finalOverlap": 0,
+      "meanSeconds": 17.7
+    },
+    "caseIds": [
+      "wren-recorded",
+      "ranger-bow",
+      "ranger-sword",
+      "knight-bow",
+      "knight-sword"
+    ]
+  }
+]

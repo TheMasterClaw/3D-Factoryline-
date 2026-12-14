@@ -18,7 +18,7 @@ export function GalleryBoard({ jobs, wrenPassed }: { jobs: BacklogJob[]; wrenPas
     <>
       <div className="filters">
         {filters.map((item) => (
-          <button key={item} className={item === filter ? "on" : ""} type="button" onClick={() => setFilter(item)}>
+          <button key={item} className={item === filter ? "on" : ""} type="button" aria-pressed={item === filter} onClick={() => setFilter(item)}>
             {item}
           </button>
         ))}
@@ -31,15 +31,17 @@ export function GalleryBoard({ jobs, wrenPassed }: { jobs: BacklogJob[]; wrenPas
           return (
             <article key={job.id} className="gcard">
               {job.imageUrl ? <img src={job.imageUrl} alt="" /> : <span className="ph">{job.name.slice(0, 1)}</span>}
-              <h2 style={{ fontFamily: "var(--font-sans), sans-serif", fontSize: 20, margin: 0 }}>{job.name}</h2>
-              <p className="mono" style={{ margin: 0 }}>{job.bodyType ?? "Lore"} · {job.gaps.join(" · ")}</p>
-              <p className={wren && !wrenPassed ? "pill human" : "pill"}>{status}</p>
-              <a className="gold" style={{ textAlign: "center" }} href={href}>Open 3D page</a>
-              {job.modelUrl ? (
-                <a className="ghost" style={{ textAlign: "center" }} href={`/api/loar/model?entityId=${job.id}`}>Download GLB</a>
-              ) : (
-                <span className="ghost" style={{ textAlign: "center", opacity: 0.6 }}>No GLB on LOAR</span>
-              )}
+              <h2>{job.name}</h2>
+              <p className="mono gmeta">{job.bodyType ?? "Lore"} · {job.gaps.join(" · ")}</p>
+              <span className={wren && !wrenPassed ? "pill human" : wren ? "pill ok" : "pill"}>{status}</span>
+              <div className="gactions">
+                <a className="gold" href={href}>Open 3D</a>
+                {job.modelUrl ? (
+                  <a className="ghost" href={`/api/loar/model?entityId=${job.id}`}>Download GLB</a>
+                ) : (
+                  <span className="ghost disabled" aria-disabled="true">No GLB</span>
+                )}
+              </div>
             </article>
           );
         })}
