@@ -42,6 +42,10 @@ Live check, 2026-12-13: the same script ran in Vercel Sandbox `sbx_WSN1RtOctJKpw
 
 The mesh is a CC0 Quaternius ranger used because Wren has no LOAR model yet. See CREDITS.md.
 
+## Rig audit
+
+All 101 rigged Greenwood characters were audited headlessly on 2026-12-14: [docs/rig-audit/report.md](docs/rig-audit/report.md). The rigs are healthy — one identical 41-bone Tripo skeleton each, complete weights, upright rest poses — but at audit time none could pass Equip or Fit Check: Tripo bone names, the importer's helper Icosphere, a local-Y arms-up that only twisted, missing walk clips, and 1 m bodies against an absolute bow band. Those five were fixed in `008a1f6`, and re-running today's scripts over all 101 cached rigs passes every one (fail in the hand on try 1, pass on the back carry on try 2). Six rigs — four Friars, two Brawlers — carry shoulder/armpit skinning tears a gear overlap check cannot see; they are the only ones worth re-rigging. Per-character data: [docs/rig-audit/results.csv](docs/rig-audit/results.csv). Rerun with `scripts/blender/audit_rig.py`.
+
 ## Deploy on Vercel
 
 1. Import this repo. Framework preset: Next.js.

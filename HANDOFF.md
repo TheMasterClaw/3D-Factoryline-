@@ -67,6 +67,9 @@ Next.js 15 App Router. UI state for the queue lives in the browser. LOAR reads a
 | `app/api/capabilities/route.ts` | Booleans for which integrations have credentials. |
 | `scripts/blender/equip.py` | Parents a bow or sword onto a rigged GLB. Finds the right hand under UE, Rigify, Mixamo, and LOAR (`R_Hand`) names. |
 | `scripts/blender/fit_check.py` | Fit check, two auto-fixes, `report.json`, contact sheets. |
+| `scripts/blender/audit_rig.py` | Headless per-rig audit: import, armature, skinning, weights, rest pose, scale, three deform poses, a 4-panel contact sheet. Ran over all 101 LOAR rigs on 2026-12-14; see `docs/rig-audit/report.md`. |
+| `scripts/blender/rename_bones.py` | Audit diagnostic: renames Tripo bones (`R_Hand` → `hand_r`, …) to the names the scripts expected before the `008a1f6` fixes. Kept for other naming schemes. |
+| `docs/rig-audit/` | The Greenwood rig audit: `report.md`, `results.csv` (one row per character), representative `sheets/`. |
 | `public/fitcheck/wren/` | Recorded Wren report and renders. |
 | `public/models/wren-under-test.glb` | CC0 Quaternius ranger with a bow. Not a Tripo mesh. See `CREDITS.md`. |
 | `lib/auth.ts`, `lib/owner.ts`, `app/api/auth/*` | Sign in with Vercel (OAuth + PKCE) and the owner gate for paid routes. `cursor/identity.js` is no longer used. |
